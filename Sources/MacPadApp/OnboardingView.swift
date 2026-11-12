@@ -1,0 +1,276 @@
+import MacPadCore
+import SwiftUI
+
+struct OnboardingView: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var store: SettingsStore
+    @ObservedObject var permission: PermissionGate
+
+    let onFinish: () -> Void
+    let onSkip: () -> Void
+
+    @State private var page = 0
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(
+        model: AppModel,
+        store: SettingsStore,
+        permission: PermissionGate,
+        onFinish: @escaping () -> Void,
+        onSkip: @escaping () -> Void,
+        initialPage: Int = 0
+    ) {
+        self.model = model
+        self.store = store
+        self.permission = permission
+        self.onFinish = onFinish
+        self.onSkip = onSkip
+        _page = State(initialValue: initialPage)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("MacPad+")
+                    .font(.system(.headline, design: .rounded).weight(.semibold))
+                Spacer()
+                Button("Skip", action: onSkip)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Skip onboarding")
+            }
+            .padding(20)
+
+            ZStack {
+                switch page {
+                case 0:
+                    welcome
+                case 1:
+                    permissionPage
+                case 2:
+                    testPage
+                case 3:
+                    cornersPage
+                default:
+                    donePage
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 32)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: page)
+
+            HStack {
+                HStack(spacing: 6) {
+                    ForEach(0..<5, id: \.self) { index in
+                        Circle()
+                            .fill(index == page ? Color.accentColor : Color.secondary.opacity(0.25))
+                            .frame(width: 7, height: 7)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Page \(page + 1) of 5")
+
+                Spacer()
+
+                Button(page == 4 ? "Finish" : "Continue") {
+                    if page == 4 {
+                        onFinish()
+                    } else {
+                        page += 1
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent)
+            }
+            .padding(20)
+        }
+        .frame(width: 720, height: 480)
+        .background(
+            reduceTransparency
+                ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor))
+                : AnyShapeStyle(.regularMaterial)
+        )
+    }
+
+    private var welcome: some View {
+        VStack(spacing: 22) {
+            Text("Your trackpad has four more controls.")
+                .font(.system(size: 28, weight: .semibold, design: .rounded))
+                .multilineTextAlignment(.center)
+
+            TrackpadDemoView()
+                .frame(width: 340, height: 200)
+                .accessibilityHidden(true)
+
+            Text("Slide the left edge for brightness. Slide the right edge for volume. The middle of the trackpad works exactly as before.")
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 500)
+        }
+    }
+
+    private var permissionPage: some View {
+        VStack(spacing: 18) {
+            Image(systemName: permission.granted ? "checkmark.shield.fill" : "hand.raised.fill")
+                .font(.system(size: 44))
+                .foregroundStyle(permission.granted ? appleGreen : warningOrange)
+                .accessibilityHidden(true)
+
+            Text(permission.granted ? "Access granted." : "MacPad+ needs Accessibility access.")
+                .font(.system(size: 24, weight: .semibold, design: .rounded))
+                .multilineTextAlignment(.center)
+
+            Text("macOS uses this permission to let MacPad+ read trackpad touches, send media keys, and keep the pointer still while you slide. It reads a key combo only when you record one for the Key combo action. It does not look at your screen.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 500)
+
+            if permission.granted {
+                Label("You can change this later in System Settings.", systemImage: "checkmark.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Button("Open System Settings") {
+                    permission.request()
+                }
+                .buttonStyle(.borderedProminent)
+
+                Text("Turn on MacPad+ in Privacy & Security > Accessibility. Then come back here.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+        }
+    }
+
+    private var testPage: some View {
+        VStack(spacing: 18) {
+            Text("Try the edges.")
+                .font(.system(size: 24, weight: .semibold, design: .rounded))
+
+            Text("Slide one finger up or down the left edge. Then try the right edge.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+
+            LevelCard(brightness: model.brightness, volume: model.volume)
+                .frame(maxWidth: 380)
+
+            HStack(spacing: 14) {
+                HStack(spacing: 5) {
+                    RailGlyph(edge: .left, tint: Color(nsColor: .systemYellow))
+                    Text("Brightness")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                HStack(spacing: 5) {
+                    RailGlyph(edge: .right, tint: Color(nsColor: .white))
+                    Text("Volume")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            HStack(spacing: 18) {
+                edgeIndicator("Left edge", active: model.lastGestureEdge == .left)
+                edgeIndicator("Right edge", active: model.lastGestureEdge == .right)
+            }
+
+            if model.lastGestureEdge == nil {
+                Text("No edge detected yet. Check the permission, then try again.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var cornersPage: some View {
+        VStack(spacing: 18) {
+            Text("Four more controls.")
+                .font(.system(size: 24, weight: .semibold, design: .rounded))
+
+            CornerTutorialView()
+                .frame(width: 360, height: 170)
+
+            Text("Double-tap a corner to run its action. Pick one per corner on the Corners page: Mute, Lock screen, Sleep Mac, Screenshot, Shortcut, or Key combo. Top-right mutes by default.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 500)
+        }
+    }
+
+    private var donePage: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 48))
+                .foregroundStyle(.green)
+                .accessibilityHidden(true)
+
+            Text("You're set.")
+                .font(.system(size: 24, weight: .semibold, design: .rounded))
+
+            Text("MacPad+ lives in the menu bar. Click the icon to see levels, change settings, or quit.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 420)
+        }
+    }
+
+    private func edgeIndicator(_ title: String, active: Bool) -> some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(active ? Color.green : Color.secondary.opacity(0.25))
+                .frame(width: 8, height: 8)
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct TrackpadDemoView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var leftY: CGFloat = 0.35
+    @State private var rightY: CGFloat = 0.65
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                RoundedRectangle(cornerRadius: 22)
+                    .fill(Color(nsColor: .controlBackgroundColor))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 22)
+                            .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+                    )
+
+                Capsule()
+                    .fill(Color.orange.opacity(0.85))
+                    .frame(width: 6, height: proxy.size.height * 0.7)
+                    .position(x: 18, y: proxy.size.height / 2)
+
+                Capsule()
+                    .fill(Color.blue.opacity(0.85))
+                    .frame(width: 6, height: proxy.size.height * 0.7)
+                    .position(x: proxy.size.width - 18, y: proxy.size.height / 2)
+
+                Circle()
+                    .fill(Color.orange)
+                    .frame(width: 18, height: 18)
+                    .position(x: 18, y: proxy.size.height * leftY)
+
+                Circle()
+                    .fill(Color.blue)
+                    .frame(width: 18, height: 18)
+                    .position(x: proxy.size.width - 18, y: proxy.size.height * rightY)
+            }
+        }
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) {
+                leftY = 0.7
+                rightY = 0.3
+            }
+        }
+    }
+}

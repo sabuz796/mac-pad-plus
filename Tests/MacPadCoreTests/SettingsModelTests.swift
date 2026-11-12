@@ -1,0 +1,43 @@
+import XCTest
+@testable import MacPadCore
+
+final class SettingsModelTests: XCTestCase {
+    func testRoundTrip() throws {
+        let original = AppSettings()
+        let data = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: data)
+        XCTAssertEqual(decoded, original)
+    }
+
+    func testMissingFieldsUseDefaults() throws {
+        let data = Data("{}".utf8)
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: data)
+        XCTAssertEqual(decoded, AppSettings())
+    }
+
+    func testCornerActionDefaultsToTopRightMute() throws {
+        let data = Data("{}".utf8)
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: data)
+        XCTAssertEqual(decoded.cornerActions, ["topRight": .mute])
+    }
+
+    func testKeyboardEdgeDefaultsOn() throws {
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        XCTAssertTrue(decoded.keyboardEdgeEnabled)
+    }
+
+    func testShortcutAndKeyComboDefaultEmpty() throws {
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        XCTAssertEqual(decoded.shortcutName, "")
+        XCTAssertEqual(decoded.keyComboKeyCode, 0)
+        XCTAssertEqual(decoded.keyComboModifiers, 0)
+    }
+
+    func testCornerActionsRoundTrip() throws {
+        var original = AppSettings()
+        original.cornerActions = ["bottomLeft": .screenshot, "topRight": .lock]
+        let data = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: data)
+        XCTAssertEqual(decoded.cornerActions, original.cornerActions)
+    }
+}

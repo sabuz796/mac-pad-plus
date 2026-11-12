@@ -1,0 +1,253 @@
+import AppKit
+import MacPadCore
+import QuartzCore
+
+final class HUDView: NSView {
+    private let background = NSVisualEffectView()
+    private let iconView = NSImageView()
+    private let segmentsView = NSView()
+    private let labelView = NSTextField(labelWithString: "")
+    private let valueView = NSTextField(labelWithString: "")
+    private var segmentLayers: [CALayer] = []
+    private let segmentCount = 16
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+
+        background.material = .hudWindow
+        background.blendingMode = .behindWindow
+        background.state = .active
+        background.wantsLayer = true
+        background.layer?.cornerRadius = 22
+        background.layer?.masksToBounds = true
+        background.autoresizingMask = [.width, .height]
+        addSubview(background)
+
+        iconView.imageScaling = .scaleProportionallyUpOrDown
+        iconView.contentTintColor = .white
+        addSubview(iconView)
+
+        segmentsView.wantsLayer = true
+        addSubview(segmentsView)
+
+        labelView.font = .systemFont(ofSize: 15, weight: .semibold)
+        labelView.textColor = .white
+        labelView.alignment = .center
+        labelView.backgroundColor = .clear
+        labelView.isBordered = false
+        labelView.isEditable = false
+        labelView.isSelectable = false
+        labelView.isHidden = true
+        addSubview(labelView)
+
+        valueView.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
+        valueView.alignment = .right
+        valueView.textColor = .white
+        valueView.backgroundColor = .clear
+        valueView.isBordered = false
+        valueView.isEditable = false
+        valueView.isSelectable = false
+        addSubview(valueView)
+
+        for _ in 0..<segmentCount {
+            let layer = CALayer()
+            layer.cornerRadius = 2
+            segmentsView.layer?.addSublayer(layer)
+            segmentLayers.append(layer)
+        }
+
+        update(level: 0, symbol: "sun.max.fill")
+    }
+
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    override func layout() {
+        super.layout()
+        background.frame = bounds
+
+        let iconSize: CGFloat = 20
+        iconView.frame = NSRect(
+            x: 22,
+            y: (bounds.height - iconSize) / 2,
+            width: iconSize,
+            height: iconSize
+        )
+
+        let left: CGFloat = 58
+        let valueWidth: CGFloat = 44
+        let right: CGFloat = 22 + valueWidth
+        let available = bounds.width - left - right
+        let gap: CGFloat = 3
+        let segmentWidth = (available - gap * CGFloat(segmentCount - 1)) / CGFloat(segmentCount)
+        let height: CGFloat = 12
+        let y = (bounds.height - height) / 2
+
+        labelView.frame = NSRect(
+            x: left,
+            y: (bounds.height - 20) / 2,
+            width: available,
+            height: 20
+        )
+
+        valueView.frame = NSRect(
+            x: bounds.width - 22 - valueWidth,
+            y: (bounds.height - 18) / 2,
+            width: valueWidth,
+            height: 18
+        )
+
+        segmentsView.frame = bounds
+        for (index, layer) in segmentLayers.enumerated() {
+            layer.frame = CGRect(
+                x: left + CGFloat(index) * (segmentWidth + gap),
+                y: y,
+                width: segmentWidth,
+                height: height
+            )
+        }
+    }
+
+    func update(level: Float, symbol: String) {
+        labelView.isHidden = true
+        segmentsView.isHidden = false
+        iconView.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        iconView.contentTintColor = symbol == "sun.max.fill" ? NSColor.systemYellow : .white
+
+        let filledColor = symbol == "sun.max.fill" ? NSColor.systemYellow : NSColor.white
+        let filled = min(max(Int((level * Float(segmentCount)).rounded()), 0), segmentCount)
+
+        valueView.stringValue = "\(Int((level * 100).rounded()))%"
+        valueView.textColor = filledColor
+        valueView.isHidden = symbol != "sun.max.fill" && symbol != "speaker.wave.2.fill"
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (index, layer) in segmentLayers.enumerated() {
+            layer.backgroundColor = index < filled
+                ? filledColor.withAlphaComponent(0.95).cgColor
+                : NSColor.white.withAlphaComponent(0.18).cgColor
+        }
+        CATransaction.commit()
+    }
+
+    func update(messageSymbol: String, text: String) {
+        labelView.stringValue = text
+        labelView.isHidden = false
+        segmentsView.isHidden = true
+        valueView.isHidden = true
+        iconView.image = NSImage(systemSymbolName: messageSymbol, accessibilityDescription: nil)
+        iconView.contentTintColor = .white
+    }
+
+    func setOpaque(_ opaque: Bool) {
+        background.isHidden = opaque
+        layer?.backgroundColor = opaque
+            ? NSColor(calibratedWhite: 0.12, alpha: 0.96).cgColor
+            : NSColor.clear.cgColor
+        layer?.cornerRadius = 22
+        layer?.masksToBounds = true
+    }
+}
+
+final class HUDPanel: NSPanel {
+    private let hudView = HUDView(frame: NSRect(x: 0, y: 0, width: 260, height: 86))
+    private var hideWorkItem: DispatchWorkItem?
+    private var token = 0
+    private var hudVisible = false
+
+    init() {
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: 260, height: 86),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        // HUD text is white, so the material must stay dark in both appearances.
+        appearance = NSAppearance(named: .darkAqua)
+        level = .statusBar
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        ignoresMouseEvents = true
+        isReleasedWhenClosed = false
+        isMovable = false
+        isMovableByWindowBackground = false
+        animationBehavior = .none
+        contentView = hudView
+        hudView.setOpaque(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+    }
+
+    func show(level: Float, symbol: String, duration: TimeInterval) {
+        hudView.update(level: level, symbol: symbol)
+        present(duration: duration)
+    }
+
+    func showMessage(symbol: String, text: String, duration: TimeInterval) {
+        hudView.update(messageSymbol: symbol, text: text)
+        present(duration: duration)
+    }
+
+    private func present(duration: TimeInterval) {
+        position()
+
+        hideWorkItem?.cancel()
+        token += 1
+
+        if !hudVisible {
+            alphaValue = 0
+            orderFrontRegardless()
+            hudVisible = true
+            let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = reduceMotion ? 0 : 0.12
+                animator().alphaValue = 1
+            }
+        } else {
+            alphaValue = 1
+        }
+
+        let work = DispatchWorkItem { [weak self] in
+            self?.hide()
+        }
+        hideWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: work)
+    }
+
+    func hide() {
+        hideWorkItem?.cancel()
+        hideWorkItem = nil
+        guard hudVisible else { return }
+
+        token += 1
+        let currentToken = token
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = reduceMotion ? 0 : 0.2
+            animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            guard let self, self.token == currentToken else { return }
+            self.orderOut(nil)
+            self.hudVisible = false
+        })
+    }
+
+    func refreshAppearance() {
+        hudView.setOpaque(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+    }
+
+    private func position() {
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main
+        guard let screen else { return }
+        let visible = screen.visibleFrame
+        setFrameOrigin(NSPoint(
+            x: visible.midX - frame.width / 2,
+            y: visible.minY + 72
+        ))
+    }
+}

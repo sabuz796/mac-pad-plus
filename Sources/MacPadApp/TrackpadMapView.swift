@@ -1,0 +1,79 @@
+import MacPadCore
+import SwiftUI
+
+struct TrackpadMapView: View {
+    let edgeWidth: Float
+    let activeArea: ActiveArea
+    let swapSides: Bool
+
+    private var leftTint: Color {
+        swapSides ? Color(nsColor: .white) : Color(nsColor: .systemYellow)
+    }
+
+    private var rightTint: Color {
+        swapSides ? Color(nsColor: .systemYellow) : Color(nsColor: .white)
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let rail = max(6, proxy.size.width * CGFloat(edgeWidth))
+            let usableHeight = max(20, proxy.size.height - 16)
+            let railHeight = usableHeight * CGFloat(activeArea.maxY)
+
+            ZStack {
+                RoundedRectangle(cornerRadius: 18)
+                    .fill(Color(nsColor: .underPageBackgroundColor))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18)
+                            .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+                    )
+
+                Capsule()
+                    .fill(Color.secondary.opacity(0.18))
+                    .frame(height: 4)
+                    .padding(.horizontal, 20)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 8)
+
+                Capsule()
+                    .fill(Color.secondary.opacity(0.18))
+                    .frame(height: 4)
+                    .padding(.horizontal, 20)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 8)
+
+                RoundedRectangle(cornerRadius: rail / 2)
+                    .fill(
+                        LinearGradient(
+                            colors: [leftTint.opacity(0.95), leftTint.opacity(0.35)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: rail, height: railHeight)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(.leading, 8)
+                    .padding(.bottom, 8)
+
+                RoundedRectangle(cornerRadius: rail / 2)
+                    .fill(
+                        LinearGradient(
+                            colors: [rightTint.opacity(0.95), rightTint.opacity(0.35)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: rail, height: railHeight)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, 8)
+                    .padding(.bottom, 8)
+            }
+        }
+        .frame(height: 170)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Trackpad edge map")
+        .accessibilityValue(
+            "Left edge \(swapSides ? "volume" : "brightness"), right edge \(swapSides ? "brightness" : "volume")"
+        )
+    }
+}

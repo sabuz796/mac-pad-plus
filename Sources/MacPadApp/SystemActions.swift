@@ -1,0 +1,100 @@
+import AppKit
+import ApplicationServices
+
+/// System actions for the corner slots.
+enum SystemActions {
+    private static let lock = NSLock()
+    private static var running: [Process] = []
+
+    static func lockScreen() -> Bool {
+        guard AXIsProcessTrusted() else { return false }
+        let source = CGEventSource(stateID: .hidSystemState)
+        // Q is virtual key 12. Control-Command-Q is the system Lock Screen shortcut.
+        guard let down = CGEvent(keyboardEventSource: source, virtualKey: 12, keyDown: true),
+              let up = CGEvent(keyboardEventSource: source, virtualKey: 12, keyDown: false) else {
+            return false
+        }
+        down.flags = [.maskControl, .maskCommand]
+        up.flags = [.maskControl, .maskCommand]
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
+        return true
+    }
+
+    static func sleepMac() -> Bool {
+        run("/usr/bin/pmset", ["sleepnow"])
+    }
+
+    static func screenshot() -> Bool {
+        // Open the system selection UI instead of spawning screencapture:
+        // the system owns that UI, so this app needs no Screen Recording grant.
+        postKeyCombo(
+            keyCode: 21,
+            modifiers: NSEvent.ModifierFlags([.command, .shift]).rawValue
+        )
+    }
+
+    static func runShortcut(_ name: String) -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A leading dash would be read as an option by the shortcuts tool.
+        guard !trimmed.isEmpty, !trimmed.hasPrefix("-") else { return false }
+        return run("/usr/bin/shortcuts", ["run", trimmed])
+    }
+
+    static func postKeyCombo(keyCode: Int, modifiers: UInt) -> Bool {
+        guard AXIsProcessTrusted(), (0...127).contains(keyCode) else { return false }
+        let all = NSEvent.ModifierFlags(rawValue: modifiers)
+            .intersection([.control, .option, .shift, .command])
+        guard !all.intersection([.control, .option, .command]).isEmpty else { return false }
+        let flags = CGEventFlags(rawValue: UInt64(all.rawValue))
+        let source = CGEventSource(stateID: .hidSystemState)
+
+        // Post the modifier keys themselves. Some system hotkeys, the screenshot
+        // one included, ignore a key event that carries flags but no modifier press.
+        var keys: [CGKeyCode] = []
+        if all.contains(.control) { keys.append(59) }
+        if all.contains(.option) { keys.append(58) }
+        if all.contains(.command) { keys.append(55) }
+        if all.contains(.shift) { keys.append(56) }
+
+        for key in keys {
+            CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true)?.post(tap: .cghidEventTap)
+        }
+        if let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(keyCode), keyDown: true) {
+            down.flags = flags
+            down.post(tap: .cghidEventTap)
+        }
+        if let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(keyCode), keyDown: false) {
+            up.flags = flags
+            up.post(tap: .cghidEventTap)
+        }
+        for key in keys.reversed() {
+            CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)?.post(tap: .cghidEventTap)
+        }
+        return true
+    }
+
+    private static func run(_ path: String, _ arguments: [String]) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = arguments
+        process.terminationHandler = { finished in
+            lock.lock()
+            running.removeAll { $0 === finished }
+            lock.unlock()
+        }
+        lock.lock()
+        running.append(process)
+        lock.unlock()
+        do {
+            try process.run()
+            return true
+        } catch {
+            lock.lock()
+            running.removeAll { $0 === process }
+            lock.unlock()
+            NSLog("MacPad+ action failed: \(error)")
+            return false
+        }
+    }
+}

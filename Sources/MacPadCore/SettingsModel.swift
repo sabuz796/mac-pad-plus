@@ -1,0 +1,135 @@
+import Foundation
+
+public enum HapticStrength: String, CaseIterable, Codable, Hashable, Sendable {
+    case off
+    case light
+    case medium
+    case strong
+
+    public var displayName: String {
+        switch self {
+        case .off: return "Off"
+        case .light: return "Light"
+        case .medium: return "Medium"
+        case .strong: return "Strong"
+        }
+    }
+}
+
+public enum CornerAction: String, CaseIterable, Codable, Hashable, Sendable {
+    case mute
+    case lock
+    /// Sleeps the whole Mac. The raw value stays "sleepDisplay" so stored settings still decode.
+    case sleepDisplay
+    case screenshot
+    case shortcut
+    case keyCombo
+
+    public var displayName: String {
+        switch self {
+        case .mute: return "Mute"
+        case .lock: return "Lock screen"
+        case .sleepDisplay: return "Sleep Mac"
+        case .screenshot: return "Screenshot"
+        case .shortcut: return "Shortcut"
+        case .keyCombo: return "Key combo"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .mute: return "speaker.slash.fill"
+        case .lock: return "lock.fill"
+        case .sleepDisplay: return "moon.fill"
+        case .screenshot: return "camera.fill"
+        case .shortcut: return "bolt.fill"
+        case .keyCombo: return "command"
+        }
+    }
+}
+
+public struct AppSettings: Codable, Equatable, Sendable {
+    public var edgeWidth: Float
+    public var activeArea: ActiveArea
+    public var swapSides: Bool
+    public var requireModifier: Bool
+    public var cursorFreeze: Bool
+    public var preciseSliding: Bool
+    public var keyboardEdgeEnabled: Bool
+    public var haptics: HapticStrength
+    public var hudEnabled: Bool
+    public var hudDuration: Double
+    public var muteBuzz: Bool
+    public var mediaStripEnabled: Bool
+    public var cornerActions: [String: CornerAction]
+    public var shortcutName: String
+    public var keyComboKeyCode: Int
+    public var keyComboModifiers: UInt
+    public var launchAtLogin: Bool
+    public var hasCompletedOnboarding: Bool
+
+    public init() {
+        edgeWidth = 0.05
+        activeArea = .full
+        swapSides = false
+        requireModifier = false
+        cursorFreeze = true
+        preciseSliding = false
+        keyboardEdgeEnabled = true
+        haptics = .medium
+        hudEnabled = true
+        hudDuration = 0.9
+        muteBuzz = true
+        mediaStripEnabled = true
+        cornerActions = ["topRight": .mute]
+        shortcutName = ""
+        keyComboKeyCode = 0
+        keyComboModifiers = 0
+        launchAtLogin = false
+        hasCompletedOnboarding = false
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case edgeWidth
+        case activeArea
+        case swapSides
+        case requireModifier
+        case cursorFreeze
+        case preciseSliding
+        case keyboardEdgeEnabled
+        case haptics
+        case hudEnabled
+        case hudDuration
+        case muteBuzz
+        case mediaStripEnabled
+        case cornerActions
+        case shortcutName
+        case keyComboKeyCode
+        case keyComboModifiers
+        case launchAtLogin
+        case hasCompletedOnboarding
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = AppSettings()
+        edgeWidth = try container.decodeIfPresent(Float.self, forKey: .edgeWidth) ?? defaults.edgeWidth
+        activeArea = try container.decodeIfPresent(ActiveArea.self, forKey: .activeArea) ?? defaults.activeArea
+        swapSides = try container.decodeIfPresent(Bool.self, forKey: .swapSides) ?? defaults.swapSides
+        requireModifier = try container.decodeIfPresent(Bool.self, forKey: .requireModifier) ?? defaults.requireModifier
+        cursorFreeze = try container.decodeIfPresent(Bool.self, forKey: .cursorFreeze) ?? defaults.cursorFreeze
+        preciseSliding = try container.decodeIfPresent(Bool.self, forKey: .preciseSliding) ?? defaults.preciseSliding
+        keyboardEdgeEnabled = try container.decodeIfPresent(Bool.self, forKey: .keyboardEdgeEnabled) ?? defaults.keyboardEdgeEnabled
+        haptics = try container.decodeIfPresent(HapticStrength.self, forKey: .haptics) ?? defaults.haptics
+        hudEnabled = try container.decodeIfPresent(Bool.self, forKey: .hudEnabled) ?? defaults.hudEnabled
+        hudDuration = try container.decodeIfPresent(Double.self, forKey: .hudDuration) ?? defaults.hudDuration
+        muteBuzz = try container.decodeIfPresent(Bool.self, forKey: .muteBuzz) ?? defaults.muteBuzz
+        mediaStripEnabled = try container.decodeIfPresent(Bool.self, forKey: .mediaStripEnabled) ?? defaults.mediaStripEnabled
+        cornerActions = try container.decodeIfPresent([String: CornerAction].self, forKey: .cornerActions) ?? defaults.cornerActions
+        shortcutName = try container.decodeIfPresent(String.self, forKey: .shortcutName) ?? defaults.shortcutName
+        keyComboKeyCode = try container.decodeIfPresent(Int.self, forKey: .keyComboKeyCode) ?? defaults.keyComboKeyCode
+        keyComboModifiers = try container.decodeIfPresent(UInt.self, forKey: .keyComboModifiers) ?? defaults.keyComboModifiers
+        launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? defaults.launchAtLogin
+        hasCompletedOnboarding = try container.decodeIfPresent(Bool.self, forKey: .hasCompletedOnboarding) ?? defaults.hasCompletedOnboarding
+    }
+}
