@@ -8,7 +8,9 @@ Status: working prototype. Edge sliders, the HUD, haptics, pointer freeze, the t
 
 - Slide the left edge up or down to change display brightness.
 - Slide the right edge up or down to change volume.
-- Double-tap the top-right corner to mute.
+- Slide down from the top edge to change the keyboard backlight.
+- Double-tap a corner to run the action you assign to it: Mute, Lock screen, Sleep Mac, Screenshot, Shortcut, or Key combo. Top-right mutes by default.
+- Watch a short animation of the corner double-tap in Settings and in onboarding.
 - Swipe the bottom edge to skip tracks. Double-tap it to play or pause.
 - See a HUD message for Next, Previous, Play/Pause, Muted, and Unmuted.
 - Hold Shift-Option for fine steps.
@@ -24,6 +26,7 @@ The app lives in the menu bar. It has no Dock icon.
 
 - macOS 13 or later.
 - A MacBook trackpad or a Magic Trackpad.
+- A built-in keyboard backlight for the top-edge control.
 - Accessibility permission for media keys and for ignoring gestures while you type.
 - Xcode 16 or later to build. The current build was tested with Xcode 27.2 on macOS 27.2.
 
@@ -59,7 +62,7 @@ swift test --disable-sandbox
 
 `--disable-sandbox` is needed in this session because the outer sandbox blocks SwiftPM's own manifest sandbox. On a normal machine, `swift test` should work.
 
-The package has 23 unit tests for the gesture state machine, value mapping, and settings.
+The package has 28 unit tests for the gesture state machine, value mapping, and settings.
 
 There is also a runtime self-test:
 
@@ -76,11 +79,14 @@ macOS does not expose raw trackpad contacts to normal apps. MacPad+ uses a priva
 Accessibility is used to:
 
 - read when you type, so a resting palm does not change a level;
-- send media keys.
+- send media keys;
+- send the Lock screen shortcut.
+
+Screenshot opens the system selection UI. The app does not keep the image.
 
 Pointer freeze has a timer fallback and works without Accessibility.
 
-The app does not read which keys you press. It does not look at your screen. It has no analytics and makes no network requests.
+The app reads one key combo, and only when you record it for a Key combo action. It does not look at your screen, except while a Screenshot corner action runs. It has no analytics and makes no network requests.
 
 ## Architecture
 
@@ -98,7 +104,8 @@ The hot path is event driven. It reads a contact frame, updates a small state ma
 - Private frameworks can change in any macOS update. The app degrades if a symbol is missing, but a future OS may still break it.
 - The app is not notarized yet. Ad-hoc builds may show a Gatekeeper warning.
 - Per-app profiles are not implemented.
-- Keyboard backlight is not implemented.
+- The keyboard backlight edge reads its level through a private framework and writes by posting the system brightness keys.
+- A Shortcut action needs the Shortcuts app. A Key combo action and the Screenshot action need Accessibility. The key combo needs at least one modifier and rejects Command-Q and Command-W.
 - External display brightness is not implemented.
 - Quick mute and media strip are tested with a real player. The HUD shows that the command was sent. Some players may ignore next or previous.
 - Magic Trackpad haptics are not tested.
@@ -108,16 +115,10 @@ The hot path is event driven. It reads a contact frame, updates a small state ma
 - The typing guard waits 0.8 seconds after the last key press. A slide must also move at least 5 percent of the edge while held for at least 60 ms. Taps, press-drumming, and palm drift never reach that gate.
 - Palm-heel contacts are rejected at touch-down: narrow and long ellipses (short axis under 6.5 and long axis over 9.2 sensor units), as calibrated on this trackpad.
 - Only the main trackpad device is read. The Touch Bar device is ignored, so typing near it cannot change a level.
+- Lock screen sends Control-Command-Q, so it needs Accessibility.
+- Sleep Mac calls `pmset sleepnow`. The whole Mac sleeps, so audio stops and the corner does not respond until you wake it.
+- The bottom corners use the outer 8% of the bottom edge, so the media strip is a little shorter on each side.
 - The repository URL in `AppInfo.swift` is a placeholder. Change it before publishing.
-
-## Roadmap
-
-1. Test the gesture path on real hardware and fix feel issues.
-2. Test media keys, mute, and the menu panel.
-3. Add per-app profiles with inheritance.
-4. Add a keyboard backlight spike.
-5. Add external display support only after hardware testing.
-6. Add a notarized release workflow.
 
 ## License
 
