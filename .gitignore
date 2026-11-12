@@ -1,0 +1,12 @@
+.build/
+.build-spike/
+.swiftpm/
+DerivedData/
+xcuserdata/
+.DS_Store
+*.dmg
+*.xcuserstate
+.env
+.agents/
+.claude/
+skills-lock.json
