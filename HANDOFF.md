@@ -23,7 +23,7 @@ Version: 0.1.0. Build: 1.
 - Menu bar only. Settings and onboarding open as accessory windows. Nothing sets the policy to `.regular`, so no Dock icon appears in any state.
 - SwiftUI menu panel, settings, onboarding, trackpad map, meters.
 - App icon generated from `Scripts/make-icon.swift`.
-- Ad-hoc app bundle build script.
+- App bundle build script. It signs with the local `MacPad Dev` certificate when the keychain has it, otherwise ad hoc with a warning. `--install` quits the running copy, copies the build to `/Applications`, and opens it.
 - Self-test mode.
 - Cursor freeze: a global event tap plus a 60 Hz cursor-hold timer. The pointer is hidden while frozen. The watchdog releases it after 1.2 seconds if a slide is missed.
 - Accessibility warning and permission button in the menu panel. After Enable, the panel adds one line telling the user which switch to turn on; the grant is picked up live.
@@ -131,7 +131,7 @@ Version: 0.1.0. Build: 1.
 
 ## Maintenance
 
-1. Grant Accessibility to the installed copy again if the panel warning appears. Reinstalling the ad-hoc app resets the grant. The typing guard needs this. Screenshot needs Accessibility only.
+1. After the next code change, run `./Scripts/build.sh --install` and confirm the menu panel still shows no Accessibility warning.
 2. Replace the placeholder repository URL in `AppInfo.swift` before publishing.
 3. Add screenshots or a short recording. Screen capture is blocked in this session.
 
@@ -144,12 +144,12 @@ Version: 0.1.0. Build: 1.
 - Single tap does nothing for play/pause and mute. Double-tap works. The 80 ms minimum gap stops duplicate contact frames from counting as a double-tap.
 - Login item registration requires a proper signed app bundle. Ad-hoc builds may fail.
 - Cursor freeze holds the pointer and hides it. The event tap may fail without Accessibility, but the 60 Hz warp timer works without it. The watchdog releases the pointer after 1.2 seconds if a slide is missed.
-- Reinstalling the ad-hoc app resets Accessibility and Screen Recording. The installed copy must be re-added each time the app is rebuilt.
+- An ad-hoc build loses Accessibility on every rebuild, because macOS knows it only by its code hash. Builds signed with `MacPad Dev` are known by bundle ID and certificate, so they keep the grant. Confirmed on 2026-11-13: after a second `--install`, the menu panel showed no Accessibility warning. That rebuild had no source change, so a rebuild after a code change is still to be confirmed.
 - The typing guard does not work without Accessibility. `CGEventSource.secondsSinceLastEventType` was tested as a permission-free fallback and did not track typing, so it was not used.
 - No macOS 13 or Intel test machine is available.
 - Wake crash: `~/Library/Logs/DiagnosticReports/MacPadPlus-2026-11-13-170311.ips` shows `MTDeviceStop` crashing inside the private framework when the wake observer called `restart()`. The automatic restart is removed. A safe restart that does not call `MTDeviceStop` on the old device is not designed yet. If the trackpad stops after sleep, relaunch the app.
 - No external display is attached. DDC/CI is not implemented.
-- The app is ad-hoc signed, not notarized.
+- Local builds are signed with a self-signed certificate, not notarized. Other Macs treat them as unsigned. The `MacPad Dev` certificate expires after Keychain Access's default validity; a new one needs one more Accessibility grant.
 - The menu bar panel was inspected by the user. No screenshot was captured because screen capture is blocked in this session.
 - Corner actions: Lock screen works after Accessibility is granted. Sleep Mac and Screenshot are untested.
 - Sleep Mac calls `pmset sleepnow`. It should run as the logged-in user, but this is untested.
@@ -186,6 +186,7 @@ Version: 0.1.0. Build: 1.
 - The YouTube skip considers only the front app. A background browser with a YouTube tab took the swipe from the music app.
 - A normal quit keeps the mic state. Restoring on quit unmuted a mic the user wanted muted. The launch restore stays for crashes.
 - Do not restart the Multitouch source on wake. `MTDeviceStop` traps inside the private framework during wake; leaving the source running is safer. Relaunch is the fallback if edges stop after sleep.
+- Local builds are signed with a self-signed `MacPad Dev` certificate. An ad-hoc signature is only a code hash, so every rebuild lost the Accessibility grant. With the certificate, the designated requirement is `identifier "app.macpad.plus" and certificate leaf`, which stays the same across builds. The certificate gets no hardened runtime or timestamp; those matter only for notarization. `--install` copies over the bundle instead of deleting it, because a delete and relaunch once wedged the menu bar.
 
 ## Test log
 

@@ -38,7 +38,27 @@ Intel Macs are not tested. The build is universal, but no Intel test has run.
 ./Scripts/build.sh --run
 ```
 
-The script builds a release binary, creates `.build/MacPadPlus.app`, and signs it ad hoc. To use a Developer ID, set `CODESIGN_IDENTITY`:
+The script builds a release binary and creates `.build/MacPadPlus.app`. `--run` opens it from there. `--install` quits the running copy, copies the new build to `/Applications/MacPadPlus.app`, and opens it:
+
+```sh
+./Scripts/build.sh --install
+```
+
+### Keep Accessibility across rebuilds
+
+macOS knows an ad-hoc signed app only by a hash of its code. Every build has a new hash, so the Accessibility grant stops working after each rebuild. The switch in System Settings still shows on, but it belongs to the old build, so you have to remove the entry and add it again.
+
+A local signing certificate fixes this. macOS then knows the app by its bundle ID and the certificate, and neither changes between builds. Create the certificate once:
+
+1. In Keychain Access, choose Keychain Access > Certificate Assistant > Create a Certificate.
+2. Set Name to `MacPad Dev`, Identity Type to Self-Signed Root, and Certificate Type to Code Signing. Leave "Let me override defaults" off, so the certificate holds no name or email.
+3. On the first build, macOS asks whether `codesign` may use the key. Choose Always Allow.
+
+The script signs with `MacPad Dev` when it finds it in the keychain. Without it, the script signs ad hoc and prints a warning. After the first build signed with the certificate, remove the old MacPadPlus entry from Privacy & Security > Accessibility once, or run `tccutil reset Accessibility app.macpad.plus`, and grant access again. Later builds keep the grant.
+
+The private key stays in your login keychain. Nothing goes to Apple, and the repository holds only the name `MacPad Dev`. Never export the key or commit a `.p12` file: an app signed with it would inherit MacPad+'s Accessibility grant on your Mac.
+
+The certificate does not help on other Macs; Gatekeeper treats the app as unsigned there. A public release needs a Developer ID and notarization. Set `CODESIGN_IDENTITY` to sign with one:
 
 ```sh
 CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./Scripts/build.sh
@@ -115,7 +135,7 @@ The hot path is event driven. It reads a contact frame, updates a small state ma
 - Haptics work while MacPad+ is front. Background haptics were not clearly verified.
 - Cursor freeze has a 1.2 second watchdog. If the app misses the end of a slide, it releases the pointer and shows it again.
 - The trackpad source is not restarted after sleep. The restart crashed inside the private framework. If the edges stop after wake, relaunch the app.
-- Rebuilding and reinstalling the ad-hoc app can reset Accessibility. Grant the installed copy again after a reinstall. The typing guard does not work until you do.
+- An ad-hoc build loses the Accessibility grant after every rebuild, and the typing guard stops until you grant it again. Sign with the `MacPad Dev` certificate to keep the grant (see Build).
 - The typing guard waits 0.8 seconds after the last key press. A slide must also move at least 5 percent of the edge while held for at least 60 ms. Taps, press-drumming, and palm drift never reach that gate.
 - The typing guard cannot see typing in password fields, or in Terminal with Secure Keyboard Entry on. macOS hides those key presses from other apps. The menu shows "Needs Accessibility" on the typing guard row when the grant is missing.
 - A corner double-tap needs the first tap to be short, under 0.3 seconds. A long rest in a corner followed by a tap does not fire. A third tap in a row fires nothing; the pairs are first-and-second, then third-and-fourth.

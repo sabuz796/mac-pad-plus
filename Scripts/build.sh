@@ -1,6 +1,16 @@
 #!/bin/bash
 set -euo pipefail
 
+RUN=0
+INSTALL=0
+for arg in "$@"; do
+    case "$arg" in
+        --run) RUN=1 ;;
+        --install) INSTALL=1 ;;
+        *) echo "Unknown option: $arg" >&2; exit 1 ;;
+    esac
+done
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="$ROOT/.build"
 APP="$BUILD_DIR/MacPadPlus.app"
@@ -31,14 +41,47 @@ if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
     cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 fi
 
-if [ -n "${CODESIGN_IDENTITY:-}" ]; then
-    codesign --force --options runtime --timestamp --sign "$CODESIGN_IDENTITY" "$APP"
-else
-    codesign --force --sign - "$APP"
+# Ad-hoc builds are known to macOS only by their code hash, which changes on
+# every build, so the Accessibility grant is lost each time. A fixed local
+# certificate keeps it. Untrusted self-signed identities still sign, so the
+# lookup skips -v (valid only).
+DEV_IDENTITY="MacPad Dev"
+IDENTITY="${CODESIGN_IDENTITY:-}"
+if [ -z "$IDENTITY" ] && security find-identity -p codesigning | grep -q "\"$DEV_IDENTITY\""; then
+    IDENTITY="$DEV_IDENTITY"
 fi
 
-echo "Built $APP"
+case "$IDENTITY" in
+    "Developer ID Application"*)
+        codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP"
+        ;;
+    "")
+        echo "warning: ad-hoc signed. Accessibility must be granted again after each build. See README." >&2
+        codesign --force --sign - "$APP"
+        ;;
+    *)
+        codesign --force --sign "$IDENTITY" "$APP"
+        ;;
+esac
 
-if [ "${1:-}" = "--run" ]; then
+echo "Built $APP (signed with: ${IDENTITY:-ad hoc})"
+
+if [ "$INSTALL" = 1 ]; then
+    INSTALLED="/Applications/MacPadPlus.app"
+    # A graceful quit flushes settings and clears the saved mic state.
+    if pgrep -x MacPadPlus >/dev/null; then
+        osascript -e 'tell application id "app.macpad.plus" to quit' >/dev/null 2>&1 || true
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+            pgrep -x MacPadPlus >/dev/null || break
+            sleep 0.5
+        done
+        pkill -x MacPadPlus 2>/dev/null || true
+    fi
+    # Copy over the bundle instead of deleting it first: a delete and relaunch
+    # of this bundle ID once wedged the menu bar (see HANDOFF).
+    ditto "$APP" "$INSTALLED"
+    echo "Installed $INSTALLED"
+    open "$INSTALLED"
+elif [ "$RUN" = 1 ]; then
     open "$APP"
 fi
