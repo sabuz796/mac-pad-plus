@@ -91,7 +91,7 @@ struct MenuSwitch: View {
             }
         }
         .buttonStyle(.plain)
-        .animation(.easeOut(duration: 0.14), value: isOn)
+        .animation(Motion.knob, value: isOn)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityValue(isOn ? "On" : "Off")
@@ -113,7 +113,7 @@ struct LevelBar: View {
             }
         }
         .frame(height: 8)
-        .animation(.easeOut(duration: 0.14), value: value)
+        .animation(Motion.glide, value: value)
         .accessibilityHidden(true)
     }
 }
@@ -152,73 +152,76 @@ struct RailGlyph: View {
     }
 }
 
-/// Brightness and volume measurement: icon, named bar, monospaced value, rail glyph.
-struct LevelRow: View {
+/// The two levels, side by side, as the panel's focal object.
+struct LevelCard: View {
+    let brightness: Float
+    let volume: Float
+
+    var body: some View {
+        HStack(spacing: 0) {
+            LevelPane(
+                icon: "sun.max.fill",
+                name: "Brightness",
+                value: brightness,
+                tint: Color(nsColor: .systemYellow)
+            )
+
+            Divider()
+                .frame(height: 56)
+                .opacity(0.6)
+
+            LevelPane(
+                icon: "speaker.wave.2.fill",
+                name: "Volume",
+                value: volume,
+                tint: Color(nsColor: .white)
+            )
+        }
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                .fill(Theme.surface)
+        )
+    }
+}
+
+private struct LevelPane: View {
     let icon: String
     let name: String
     let value: Float
     let tint: Color
-    let edge: MacPadCore.Edge
 
     private var percent: Int {
         Int((value * 100).rounded())
     }
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 18)
-
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(tint)
                 Text(name)
-                    .font(.caption)
+                    .font(Theme.labelFont)
                     .foregroundStyle(.secondary)
-                LevelBar(value: value, tint: tint)
             }
 
-            Text("\(percent)%")
-                .font(.system(.callout, design: .monospaced))
-                .foregroundStyle(.primary)
-                .frame(width: 42, alignment: .trailing)
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
+                Text("\(percent)")
+                    .font(Theme.valueFont)
+                    .monospacedDigit()
+                    .foregroundStyle(.primary)
+                Text("%")
+                    .font(Theme.unitFont)
+                    .foregroundStyle(.secondary)
+            }
 
-            RailGlyph(edge: edge, tint: tint)
+            LevelBar(value: value, tint: tint)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
         .accessibilityValue("\(percent) percent")
-    }
-}
-
-/// The card that holds both level rows.
-struct LevelCard: View {
-    let brightness: Float
-    let volume: Float
-
-    var body: some View {
-        VStack(spacing: 12) {
-            LevelRow(
-                icon: "sun.max.fill",
-                name: "Brightness",
-                value: brightness,
-                tint: Color(nsColor: .systemYellow),
-                edge: .left
-            )
-            Divider()
-                .opacity(0.6)
-            LevelRow(
-                icon: "speaker.wave.2.fill",
-                name: "Volume",
-                value: volume,
-                tint: Color(nsColor: .white),
-                edge: .right
-            )
-        }
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.primary.opacity(0.05))
-        )
     }
 }

@@ -8,10 +8,10 @@ Status: working prototype. Edge sliders, the HUD, haptics, pointer freeze, the t
 
 - Slide the left edge up or down to change display brightness.
 - Slide the right edge up or down to change volume.
-- Slide down from the top edge to change the keyboard backlight.
-- Double-tap a corner to run the action you assign to it: Mute, Lock screen, Sleep Mac, Screenshot, Shortcut, or Key combo. Top-right mutes by default.
+- Pull down from the top edge to set the keyboard backlight. The distance from the edge is the level: 0 at the edge, full at the bottom. The level does not change until your finger reaches the current level, so a slide never drops it to 0 first.
+- Double-tap a corner to run the action you assign to it. Nine are built in: Mute, Toggle mic, Next output, Play/Pause, Next track, Previous track, Mission Control, Screen saver, and Screenshot. You can also assign Lock screen, Sleep Mac, Shortcut, or Key combo. Top-right mutes by default.
 - Watch a short animation of the corner double-tap in Settings and in onboarding.
-- Swipe the bottom edge to skip tracks. Double-tap it to play or pause.
+- Swipe the bottom middle to skip tracks. Double-tap it to play or pause.
 - See a HUD message for Next, Previous, Play/Pause, Muted, and Unmuted.
 - Hold Shift-Option for fine steps.
 - See a native-style HUD on the screen with the pointer.
@@ -20,7 +20,7 @@ Status: working prototype. Edge sliders, the HUD, haptics, pointer freeze, the t
 - Click outside the menu panel to close it.
 - Keep normal scrolling and clicks. Only a one-finger slide that starts at the edge counts.
 
-The app lives in the menu bar. It has no Dock icon.
+The app lives in the menu bar. It has no Dock icon, including while Settings or onboarding is open.
 
 ## Requirements
 
@@ -62,7 +62,7 @@ swift test --disable-sandbox
 
 `--disable-sandbox` is needed in this session because the outer sandbox blocks SwiftPM's own manifest sandbox. On a normal machine, `swift test` should work.
 
-The package has 28 unit tests for the gesture state machine, value mapping, and settings.
+The package has 40 unit tests for the gesture state machine, edge zones, value mapping, and settings.
 
 There is also a runtime self-test:
 
@@ -105,14 +105,20 @@ The hot path is event driven. It reads a contact frame, updates a small state ma
 - The app is not notarized yet. Ad-hoc builds may show a Gatekeeper warning.
 - Per-app profiles are not implemented.
 - The keyboard backlight edge reads its level through a private framework and writes by posting the system brightness keys.
+- Lock screen, Key combo, Screenshot, and the keyboard backlight need Accessibility. Without it they show "Enable Accessibility" and nothing runs.
+- Toggle mic uses CoreAudio. It restores the old mute or volume state at launch and on quit, so a crash cannot leave the microphone silent. If the input device has no mute property, it sets the input volume to zero instead. It restores the mic that it muted, even after the default input changes.
+- Next output cycles the default output device. Virtual and aggregate devices are included.
 - A Shortcut action needs the Shortcuts app. A Key combo action and the Screenshot action need Accessibility. The key combo needs at least one modifier and rejects Command-Q and Command-W.
 - External display brightness is not implemented.
 - Quick mute and media strip are tested with a real player. The HUD shows that the command was sent. Some players may ignore next or previous.
 - Magic Trackpad haptics are not tested.
 - Haptics work while MacPad+ is front. Background haptics were not clearly verified.
 - Cursor freeze has a 1.2 second watchdog. If the app misses the end of a slide, it releases the pointer and shows it again.
+- The trackpad source is not restarted after sleep. The restart crashed inside the private framework. If the edges stop after wake, relaunch the app.
 - Rebuilding and reinstalling the ad-hoc app can reset Accessibility. Grant the installed copy again after a reinstall. The typing guard does not work until you do.
 - The typing guard waits 0.8 seconds after the last key press. A slide must also move at least 5 percent of the edge while held for at least 60 ms. Taps, press-drumming, and palm drift never reach that gate.
+- The typing guard cannot see typing in password fields, or in Terminal with Secure Keyboard Entry on. macOS hides those key presses from other apps. The menu shows "Needs Accessibility" on the typing guard row when the grant is missing.
+- A corner double-tap needs the first tap to be short, under 0.3 seconds. A long rest in a corner followed by a tap does not fire. A third tap in a row fires nothing; the pairs are first-and-second, then third-and-fourth.
 - Palm-heel contacts are rejected at touch-down: narrow and long ellipses (short axis under 6.5 and long axis over 9.2 sensor units), as calibrated on this trackpad.
 - Only the main trackpad device is read. The Touch Bar device is ignored, so typing near it cannot change a level.
 - Lock screen sends Control-Command-Q, so it needs Accessibility.

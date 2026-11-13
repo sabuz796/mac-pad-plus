@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import CoreGraphics
 import Foundation
 import MacPadCore
@@ -15,6 +16,7 @@ final class GestureController {
     private let brightness = BrightnessService()
     private let volume = VolumeService()
     private let media = MediaService()
+    private let audioRouting = AudioRoutingService.shared
     private let keyboard = KeyboardBacklightService()
     private let haptics = HapticService.shared
     private let cursorFreeze = CursorFreeze.shared
@@ -33,9 +35,13 @@ final class GestureController {
     private var lastSystemValue: Float = -1
     private var lastSegment: Int = -1
     private var keyboardStep: Int = -1
+    private var keyboardPickedUp = false
+    private var keyboardTrusted = false
     private var cursorFrozen = false
     private var gestureActive = false
     private var watchdog: DispatchWorkItem?
+    // Host time of the last key press, not yet handed to the engine.
+    private var pendingTypingHostTime: Double?
 
     private(set) var isAvailable = false
     private(set) var lastError: String?
@@ -65,17 +71,6 @@ final class GestureController {
         source.stop()
         releaseCursor()
         isAvailable = false
-    }
-
-    func restart() {
-        source.stop()
-        isAvailable = source.start { [weak self] frame in
-            self?.queue.async {
-                self?.handle(frame)
-            }
-        }
-        lastError = source.lastError
-        refreshLevels()
     }
 
     func updateSettings(_ settings: AppSettings) {
@@ -114,7 +109,7 @@ final class GestureController {
 
     func noteTyping() {
         queue.async { [weak self] in
-            self?.engine.noteTyping(at: CACurrentMediaTime())
+            self?.pendingTypingHostTime = CACurrentMediaTime()
         }
     }
 
@@ -134,6 +129,15 @@ final class GestureController {
             return
         }
 
+        // The engine compares key times with frame timestamps from the private
+        // framework, whose clock base is not documented. Moving the key time
+        // onto the frame clock keeps the guard working whatever that base is.
+        if let hostTime = pendingTypingHostTime {
+            let offset = CACurrentMediaTime() - frame.timestamp
+            engine.noteTyping(at: hostTime - offset)
+            pendingTypingHostTime = nil
+        }
+
         let fine = flags.contains(.maskShift) && flags.contains(.maskAlternate)
         let zone = EdgeZone(width: settings.edgeWidth, activeArea: settings.activeArea)
         let events = engine.process(frame: frame, fine: fine, edges: zone)
@@ -146,6 +150,17 @@ final class GestureController {
     private func route(_ event: GestureEvent, settings: AppSettings) {
         switch event {
         case .began(let edge):
+            // Checked once per slide: isKeyboardEdge runs on every frame.
+            // A blocked slide is not an active gesture, so no watchdog fires
+            // mid-touch to hide the HUD or restart the slide.
+            if edge == .top, settings.keyboardEdgeEnabled, keyboard.isAvailable {
+                keyboardTrusted = AXIsProcessTrusted()
+                if !keyboardTrusted {
+                    showPermissionNeeded(settings)
+                    return
+                }
+            }
+
             lastSystemValue = -1
             lastSegment = -1
             gestureActive = true
@@ -156,8 +171,8 @@ final class GestureController {
                 startValue = currentValue(for: target)
                 if target == .keyboard {
                     keyboardStep = Int((startValue * 16).rounded())
+                    keyboardPickedUp = false
                 }
-                NSLog("MacPad+ began \(edge.rawValue)")
                 if settings.cursorFreeze {
                     freezeCursor()
                 }
@@ -172,7 +187,7 @@ final class GestureController {
             let target = target(for: edge, settings: settings)
             let isFine = fine || settings.preciseSliding
             if target == .keyboard {
-                moveKeyboard(delta: delta, fine: isFine, settings: settings)
+                moveKeyboard(delta: delta, settings: settings)
                 return
             }
             // Trackpad y grows upward. A positive delta increases the level.
@@ -213,7 +228,6 @@ final class GestureController {
             if case .cancelled = event {
                 isCancelled = true
             }
-            NSLog("MacPad+ ended")
             finish(cancelled: isCancelled)
             refreshLevels()
 
@@ -258,6 +272,12 @@ final class GestureController {
     }
 
     private func perform(_ action: CornerAction, settings: AppSettings) {
+        // Never report success for an action that cannot post its keys.
+        if needsAccessibility(action), !AXIsProcessTrusted() {
+            showPermissionNeeded(settings)
+            return
+        }
+
         switch action {
         case .mute:
             toggleMute(settings: settings)
@@ -284,6 +304,47 @@ final class GestureController {
             runCornerAction(symbol: "command", done: "Key combo", failed: "Could not send key combo", settings: settings) {
                 SystemActions.postKeyCombo(keyCode: keyCode, modifiers: modifiers)
             }
+        case .muteMicrophone:
+            let willMute = audioRouting.micIsMuted() != true
+            runCornerAction(
+                symbol: "mic.slash.fill",
+                done: willMute ? "Mic muted" : "Mic on",
+                failed: "Could not mute mic",
+                settings: settings
+            ) {
+                self.audioRouting.toggleMicrophoneMute()
+            }
+        case .nextOutput:
+            runCornerAction(symbol: "hifispeaker.fill", done: "Next output", failed: "Could not switch output", settings: settings) {
+                let switched = self.audioRouting.selectNextOutput()
+                if switched {
+                    self.refreshLevels()
+                }
+                return switched
+            }
+        case .missionControl:
+            runCornerAction(symbol: "rectangle.3.group", done: "Mission Control", failed: "Could not open Mission Control", settings: settings) {
+                SystemActions.missionControl()
+            }
+        case .screenSaver:
+            runCornerAction(symbol: "moon.stars.fill", done: "Screen saver", failed: "Could not start screen saver", settings: settings) {
+                SystemActions.screenSaver()
+            }
+        case .playPause:
+            runCornerAction(symbol: "playpause.fill", done: "Play/Pause", failed: "Could not send media key", settings: settings) {
+                self.media.playPause()
+                return true
+            }
+        case .nextTrack:
+            runCornerAction(symbol: "forward.end.fill", done: "Next track", failed: "Could not send media key", settings: settings) {
+                self.media.next()
+                return true
+            }
+        case .previousTrack:
+            runCornerAction(symbol: "backward.end.fill", done: "Previous track", failed: "Could not send media key", settings: settings) {
+                self.media.previous()
+                return true
+            }
         }
     }
 
@@ -297,7 +358,6 @@ final class GestureController {
         }
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            self.model.isMuted = nowMuted
             if settings.hudEnabled {
                 self.hud.showMessage(
                     symbol: nowMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
@@ -357,8 +417,34 @@ final class GestureController {
         queue.asyncAfter(deadline: .now() + 1.2, execute: work)
     }
 
+    private func needsAccessibility(_ action: CornerAction) -> Bool {
+        switch action {
+        // Mission Control is a Dock notification, not a posted key.
+        case .lock, .keyCombo, .screenshot:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func showPermissionNeeded(_ settings: AppSettings) {
+        DispatchQueue.main.async { [weak self] in
+            self?.hud.showMessage(
+                symbol: "hand.raised.fill",
+                text: "Enable Accessibility",
+                duration: settings.hudDuration
+            )
+        }
+        DispatchQueue.main.async { [weak self] in
+            self?.haptics.tick(strength: settings.haptics, atLimit: true)
+        }
+    }
+
     private func isKeyboardEdge(_ edge: Edge, settings: AppSettings) -> Bool {
-        edge == .top && settings.keyboardEdgeEnabled && keyboard.isAvailable
+        edge == .top
+            && settings.keyboardEdgeEnabled
+            && keyboard.isAvailable
+            && keyboardTrusted
     }
 
     private func target(for edge: Edge, settings: AppSettings) -> LevelTarget {
@@ -394,10 +480,17 @@ final class GestureController {
         }
     }
 
-    private func moveKeyboard(delta: Float, fine: Bool, settings: AppSettings) {
-        // Pulling down from the top edge brightens the keyboard.
-        let value = mapper.value(start: startValue, delta: -delta, fine: fine)
+    private func moveKeyboard(delta: Float, settings: AppSettings) {
+        // Absolute: how far the finger has pulled from the top edge sets the
+        // level. The starting point is the edge, so the pull is the position.
+        let value = min(max(-delta, 0), 1)
         let step = Int((mapper.quantized(value, steps: 16) * 16).rounded())
+        // Pick up: every slide starts at 0, so following at once would drop
+        // the backlight. Wait until the finger reaches the current level.
+        if !keyboardPickedUp {
+            guard step >= keyboardStep else { return }
+            keyboardPickedUp = true
+        }
         if step != keyboardStep {
             let moves = step - keyboardStep
             for _ in 0..<abs(moves) {
@@ -424,26 +517,22 @@ final class GestureController {
     private func refreshLevels() {
         let brightnessValue = brightness.current()
         let volumeValue = volume.current()
-        let muted = volume.isMuted()
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.model.brightness = brightnessValue
             self.model.volume = volumeValue
-            self.model.isMuted = muted
         }
     }
 
     private func freezeCursor() {
         guard !cursorFrozen else { return }
         cursorFrozen = true
-        NSLog("MacPad+ freeze pointer")
         cursorFreeze.setFrozen(true)
     }
 
     private func releaseCursor() {
         guard cursorFrozen else { return }
         cursorFrozen = false
-        NSLog("MacPad+ release pointer")
         cursorFreeze.setFrozen(false)
     }
 

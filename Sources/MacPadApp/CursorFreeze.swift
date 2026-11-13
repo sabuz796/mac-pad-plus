@@ -58,6 +58,14 @@ final class CursorFreeze {
     }
 
     func stop() {
+        // Release through the same path as a normal unfreeze, so the cursor
+        // is warped back and re-associated when the event tap was unavailable.
+        // The timer marks an applied freeze. `frozen` cannot: setFrozen(false)
+        // clears it at once but applies the release later on main, which a
+        // quit never reaches.
+        if timer != nil {
+            applyFrozen(false)
+        }
         timer?.invalidate()
         timer = nil
         showCursorIfNeeded()

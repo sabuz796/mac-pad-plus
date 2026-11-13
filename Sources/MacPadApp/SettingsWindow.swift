@@ -1,13 +1,8 @@
 import AppKit
 import SwiftUI
 
-final class SettingsWindow: NSObject, NSWindowDelegate {
+final class SettingsWindow {
     private let window: NSWindow
-    var onClose: (() -> Void)?
-
-    var isVisible: Bool {
-        window.isVisible
-    }
 
     init(
         store: SettingsStore,
@@ -25,21 +20,14 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        super.init()
         window.title = "MacPad+ Settings"
         window.contentView = NSHostingView(rootView: view)
         window.isReleasedWhenClosed = false
         window.center()
-        window.delegate = self
     }
 
     func show() {
-        NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
-    }
-
-    func windowWillClose(_ notification: Notification) {
-        onClose?()
     }
 }

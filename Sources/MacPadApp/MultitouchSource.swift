@@ -53,13 +53,26 @@ private struct MTContact {
 }
 
 private let contactCallback: MTContactCallback = { _, contacts, count, timestamp, _ in
-    guard let source = MultitouchSource.shared else { return }
+    guard let source = MultitouchSource.current() else { return }
     source.handle(contacts: contacts, count: count, timestamp: timestamp)
 }
 
 final class MultitouchSource {
     fileprivate static var shared: MultitouchSource?
+    // The callback thread reads `shared` before any instance is reachable
+    // through it, so the per-instance lock below cannot guard it.
+    private static let sharedLock = NSLock()
 
+    // Locked read of `shared` for the framework's callback thread.
+    fileprivate static func current() -> MultitouchSource? {
+        sharedLock.lock()
+        defer { sharedLock.unlock() }
+        return shared
+    }
+
+    // Guards all per-instance state against the framework's callback
+    // thread, which runs handle() whenever a finger is on the pad.
+    private let lock = NSLock()
     private var framework: PrivateFramework?
     private var devices: [MTDeviceRef] = []
     private var unregister: MTUnregisterContactFrameCallbackFunc?
@@ -73,12 +86,15 @@ final class MultitouchSource {
     private(set) var deviceID: UInt64 = 0
 
     func start(onFrame: @escaping (TouchFrame) -> Void) -> Bool {
+        lock.lock()
         if isRunning {
             self.onFrame = onFrame
+            lock.unlock()
             return true
         }
 
         self.onFrame = onFrame
+        lock.unlock()
 
         let framework = PrivateFramework(
             "/System/Library/PrivateFrameworks/MultitouchSupport.framework/MultitouchSupport"
@@ -153,15 +169,24 @@ final class MultitouchSource {
             as: MTUnregisterContactFrameCallbackFunc.self
         )
 
+        // Publish all state before register below: from that call on, the
+        // callback thread can run handle() at any moment.
+        MultitouchSource.sharedLock.lock()
+        MultitouchSource.shared = self
+        MultitouchSource.sharedLock.unlock()
+
+        lock.lock()
         self.framework = framework
         self.devices = devices
         self.unregister = unregister
         self.stopDevice = stopDevice
         activeIDs = []
         lastPoints = [:]
-
-        MultitouchSource.shared = self
         isRunning = true
+        lock.unlock()
+
+        // Framework calls stay outside the lock: they can re-enter through
+        // a synchronous frame callback, and handle() would then deadlock.
         for device in devices {
             register(device, contactCallback)
             startDevice(device, 0)
@@ -171,21 +196,35 @@ final class MultitouchSource {
     }
 
     func stop() {
+        // Framework calls run outside the lock for the same reason as in
+        // start(): unregister/stopDevice can re-enter synchronously.
+        lock.lock()
+        let stopDevice = self.stopDevice
+        let devices = self.devices
+        let unregister = self.unregister
+        lock.unlock()
+
         if let stopDevice {
             for device in devices {
                 unregister?(device, contactCallback)
                 stopDevice(device)
             }
         }
-        devices = []
-        unregister = nil
-        stopDevice = nil
-        framework = nil
-        onFrame = nil
+
+        lock.lock()
+        self.devices = []
+        self.unregister = nil
+        self.stopDevice = nil
+        self.framework = nil
+        self.onFrame = nil
         isRunning = false
         activeIDs = []
         lastPoints = [:]
+        lock.unlock()
+
+        MultitouchSource.sharedLock.lock()
         MultitouchSource.shared = nil
+        MultitouchSource.sharedLock.unlock()
     }
 
     fileprivate func handle(
@@ -193,71 +232,84 @@ final class MultitouchSource {
         count: Int32,
         timestamp: Double
     ) {
-        guard isRunning, let onFrame else { return }
-
-        guard let contacts, count > 0 else {
-            emitLift(onFrame: onFrame, timestamp: timestamp)
+        // One lock pass: validate, build the frame, update state. The frame
+        // is delivered after unlocking so the callback never runs under it.
+        lock.lock()
+        guard isRunning, let onFrame else {
+            lock.unlock()
             return
         }
 
-        let buffer = UnsafeBufferPointer(
-            start: contacts.assumingMemoryBound(to: MTContact.self),
-            count: Int(count)
-        )
+        var frame: TouchFrame?
+        if let contacts, count > 0 {
+            let buffer = UnsafeBufferPointer(
+                start: contacts.assumingMemoryBound(to: MTContact.self),
+                count: Int(count)
+            )
 
-        var samples: [TouchSample] = []
-        var newIDs: Set<Int32> = []
+            var samples: [TouchSample] = []
+            var newIDs: Set<Int32> = []
 
-        for contact in buffer {
-            guard contact.state != 0, contact.pathIndex != 0 else { continue }
+            for contact in buffer {
+                guard contact.state != 0, contact.pathIndex != 0 else { continue }
 
-            let point = contact.normalized.position
-            guard point.x >= -0.05, point.x <= 1.05,
-                  point.y >= -0.05, point.y <= 1.05 else {
-                continue
-            }
+                let point = contact.normalized.position
+                guard point.x >= -0.05, point.x <= 1.05,
+                      point.y >= -0.05, point.y <= 1.05 else {
+                    continue
+                }
 
-            let phase: TouchSample.Phase = activeIDs.contains(contact.pathIndex) ? .moved : .began
-            newIDs.insert(contact.pathIndex)
-            lastPoints[contact.pathIndex] = point
+                let phase: TouchSample.Phase = activeIDs.contains(contact.pathIndex) ? .moved : .began
+                newIDs.insert(contact.pathIndex)
+                lastPoints[contact.pathIndex] = point
 
-            samples.append(TouchSample(
-                id: contact.pathIndex,
-                phase: phase,
-                x: point.x,
-                y: point.y,
-                minorAxis: contact.minorAxis,
-                majorAxis: contact.majorAxis,
-                timestamp: timestamp
-            ))
-        }
-
-        if newIDs.isEmpty {
-            emitLift(onFrame: onFrame, timestamp: timestamp)
-            return
-        }
-
-        for id in activeIDs.subtracting(newIDs) {
-            if let point = lastPoints[id] {
                 samples.append(TouchSample(
-                    id: id,
-                    phase: .ended,
+                    id: contact.pathIndex,
+                    phase: phase,
                     x: point.x,
                     y: point.y,
-                    minorAxis: 0,
+                    minorAxis: contact.minorAxis,
+                    majorAxis: contact.majorAxis,
                     timestamp: timestamp
                 ))
             }
-            lastPoints[id] = nil
-        }
 
-        activeIDs = newIDs
-        guard !samples.isEmpty else { return }
-        onFrame(TouchFrame(samples: samples, timestamp: timestamp))
+            if newIDs.isEmpty {
+                frame = emitLift(timestamp: timestamp)
+            } else {
+                for id in activeIDs.subtracting(newIDs) {
+                    if let point = lastPoints[id] {
+                        samples.append(TouchSample(
+                            id: id,
+                            phase: .ended,
+                            x: point.x,
+                            y: point.y,
+                            minorAxis: 0,
+                            timestamp: timestamp
+                        ))
+                    }
+                    lastPoints[id] = nil
+                }
+
+                activeIDs = newIDs
+                if !samples.isEmpty {
+                    frame = TouchFrame(samples: samples, timestamp: timestamp)
+                }
+            }
+        } else {
+            frame = emitLift(timestamp: timestamp)
+        }
+        lock.unlock()
+
+        if let frame {
+            onFrame(frame)
+        }
     }
 
-    private func emitLift(onFrame: (TouchFrame) -> Void, timestamp: Double) {
-        guard !activeIDs.isEmpty else { return }
+    // Runs while the caller holds the lock; the caller delivers the
+    // returned frame after unlocking.
+    private func emitLift(timestamp: Double) -> TouchFrame? {
+        guard !activeIDs.isEmpty else { return nil }
 
         var samples: [TouchSample] = []
         for id in activeIDs {
@@ -275,7 +327,7 @@ final class MultitouchSource {
 
         activeIDs = []
         lastPoints = [:]
-        guard !samples.isEmpty else { return }
-        onFrame(TouchFrame(samples: samples, timestamp: timestamp))
+        guard !samples.isEmpty else { return nil }
+        return TouchFrame(samples: samples, timestamp: timestamp)
     }
 }

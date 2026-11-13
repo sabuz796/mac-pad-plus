@@ -14,7 +14,6 @@ final class StatusItemController: NSObject {
     )
 
     private let model: AppModel
-    private let store: SettingsStore
     private let onOpenSettings: () -> Void
     private let onQuit: () -> Void
     private let onToggle: (Bool) -> Void
@@ -25,14 +24,12 @@ final class StatusItemController: NSObject {
 
     init(
         model: AppModel,
-        store: SettingsStore,
         onOpenSettings: @escaping () -> Void,
         onQuit: @escaping () -> Void,
         onToggle: @escaping (Bool) -> Void,
         onPause: @escaping (Bool) -> Void
     ) {
         self.model = model
-        self.store = store
         self.onOpenSettings = onOpenSettings
         self.onQuit = onQuit
         self.onToggle = onToggle
@@ -50,10 +47,6 @@ final class StatusItemController: NSObject {
         button.target = self
         button.action = #selector(statusItemClicked)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-    }
-
-    var isPanelVisible: Bool {
-        panel.isVisible
     }
 
     func show() {
@@ -102,7 +95,6 @@ final class StatusItemController: NSObject {
     private func panelContent() -> MenuBarView {
         MenuBarView(
             model: model,
-            store: store,
             onToggle: onToggle,
             onSettings: { [weak self] in
                 self?.closePanel()
@@ -121,7 +113,6 @@ final class StatusItemController: NSObject {
     }
 
     @objc private func statusItemClicked() {
-        Trace.log("statusItemClicked visible=\(panel.isVisible)")
         if NSApp.currentEvent?.type == .rightMouseUp {
             showMenu()
         } else {
@@ -130,7 +121,6 @@ final class StatusItemController: NSObject {
     }
 
     private func openPanel() {
-        Trace.log("openPanel")
         let hosting = NSHostingController(rootView: panelContent())
         panel.contentView = hosting.view
         // Fit the panel to its SwiftUI content before placing it.
@@ -151,7 +141,6 @@ final class StatusItemController: NSObject {
     }
 
     func closePanel() {
-        Trace.log("closePanel")
         onPause(false)
         removeClickMonitors()
         panel.orderOut(nil)
@@ -178,9 +167,7 @@ final class StatusItemController: NSObject {
         let y = buttonRect.minY - height - 4
 
         panel.setFrameOrigin(NSPoint(x: x, y: max(visible.minY + 4, y)))
-        Trace.log("pos buttonRect=\(buttonRect) panelOrigin=(\(Int(x)),\(Int(max(visible.minY + 4, y)))) screen=\(Int(visible.width))x\(Int(visible.height))")
     }
-
 
     private func statusItemRect() -> CGRect {
         guard let button = statusItem.button,
@@ -229,10 +216,8 @@ final class StatusItemController: NSObject {
                 // to toggle the panel through the button action. Never
                 // close from the monitor when the pointer is on the icon.
                 if self.statusItemRect().contains(NSEvent.mouseLocation) {
-                    Trace.log("monitorClose skipped: on icon")
                     return
                 }
-                Trace.log("monitorClose")
                 self.closePanel()
             }
         }
@@ -245,7 +230,6 @@ final class StatusItemController: NSObject {
                 return event
             }
             if event.window !== self.panel {
-                Trace.log("monitorClose (local)")
                 self.closePanel()
             }
             return event

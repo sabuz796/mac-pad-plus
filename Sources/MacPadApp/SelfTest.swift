@@ -102,10 +102,8 @@ enum SelfTest {
         _ = NSApplication.shared
 
         let model = AppModel()
-        let store = SettingsStore()
         let view = MenuBarView(
             model: model,
-            store: store,
             onToggle: { _ in },
             onSettings: {},
             onQuit: {}

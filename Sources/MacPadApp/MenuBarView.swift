@@ -3,18 +3,10 @@ import SwiftUI
 
 struct MenuBarView: View {
     @ObservedObject var model: AppModel
-    @ObservedObject var store: SettingsStore
 
     let onToggle: (Bool) -> Void
     let onSettings: () -> Void
     let onQuit: () -> Void
-
-    private var enabledBinding: Binding<Bool> {
-        Binding(
-            get: { model.isEnabled },
-            set: { onToggle($0) }
-        )
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -28,21 +20,21 @@ struct MenuBarView: View {
 
             features
 
-            Footer
+            footer
         }
         .padding(16)
         .frame(width: 320)
         .tint(appleGreen)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
                 .fill(.regularMaterial)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
         )
         .clipShape(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
         )
     }
 
@@ -53,10 +45,7 @@ struct MenuBarView: View {
             Text("MacPad+")
                 .font(.system(.headline, design: .rounded).weight(.semibold))
 
-            Text(model.isEnabled ? "On" : "Off")
-                .font(.caption)
-                .foregroundStyle(model.isEnabled ? appleGreen : Color.secondary)
-                .accessibilityLabel("MacPad+ is \(model.isEnabled ? "on" : "off")")
+            statusPill
 
             Spacer()
 
@@ -64,6 +53,18 @@ struct MenuBarView: View {
                 onToggle(!model.isEnabled)
             }
         }
+    }
+
+    private var statusPill: some View {
+        Text(model.isEnabled ? "On" : "Off")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(model.isEnabled ? appleGreen : Color.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(
+                Capsule().fill((model.isEnabled ? appleGreen : Color.secondary).opacity(0.14))
+            )
+            .accessibilityLabel("MacPad+ is \(model.isEnabled ? "on" : "off")")
     }
 
     @ViewBuilder
@@ -116,20 +117,10 @@ struct MenuBarView: View {
                 icon: "textformat",
                 name: "Typing guard",
                 help: "Edge slides are ignored for 0.8 seconds after a key press.",
-                isOn: true,
-                disabled: true
+                // The guard sees key presses only with Accessibility.
+                status: model.permissionGranted ? "Always on" : "Needs Accessibility"
             )
             .opacity(0.5)
-
-            Divider()
-                .opacity(0.6)
-
-            featureRow(
-                icon: "forward.fill",
-                name: "Media strip",
-                help: "Bottom edge: swipe to skip a track, double-tap to play or pause.",
-                toggle: $store.settings.mediaStripEnabled
-            )
         }
     }
 
@@ -137,15 +128,10 @@ struct MenuBarView: View {
         icon: String,
         name: String,
         help: String = "",
-        toggle: Binding<Bool>? = nil,
-        isOn: Bool = false,
-        disabled: Bool = false
+        status: String
     ) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 16)
+            IconTile(symbol: icon, tint: .secondary)
 
             HStack(spacing: 4) {
                 Text(name)
@@ -157,24 +143,18 @@ struct MenuBarView: View {
 
             Spacer()
 
-            if let toggle {
-                MenuSwitch(isOn: toggle.wrappedValue, label: name) {
-                    toggle.wrappedValue.toggle()
-                }
-            } else {
-                Text("Always on")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Text(status)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
         .padding(.vertical, 5)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
         .accessibilityHint(help)
-        .accessibilityValue(disabled ? "Always on" : (toggle?.wrappedValue ?? false ? "On" : "Off"))
+        .accessibilityValue(status)
     }
 
-    private var Footer: some View {
+    private var footer: some View {
         HStack {
             Button("Settings…", action: onSettings)
                 .buttonStyle(.borderless)

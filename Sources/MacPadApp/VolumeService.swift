@@ -83,7 +83,10 @@ final class VolumeService {
     }
 
     private func setVolumeScalar(device: AudioDeviceID, value: Float) -> Bool {
-        for element in elements() {
+        // Master-less devices expose one element per channel, so once the
+        // master write fails, every remaining element needs the write too.
+        var wroteAny = false
+        for (index, element) in elements().enumerated() {
             var address = AudioObjectPropertyAddress(
                 mSelector: kAudioDevicePropertyVolumeScalar,
                 mScope: kAudioDevicePropertyScopeOutput,
@@ -98,10 +101,14 @@ final class VolumeService {
                 UInt32(MemoryLayout<Float>.size),
                 &newValue
             ) == noErr {
-                return true
+                // A master write covers every channel.
+                if index == 0 {
+                    return true
+                }
+                wroteAny = true
             }
         }
-        return false
+        return wroteAny
     }
 
     private func mute(device: AudioDeviceID) -> Bool? {

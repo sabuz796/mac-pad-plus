@@ -33,8 +33,11 @@ public final class GestureEngine {
 
     private var state: State = .idle
     private var lastTypingTime: Double = -.infinity
-    private var pendingCornerTap: (corner: Corner, time: Double, point: CGPoint)?
+    private var pendingCornerTap: (corner: Corner, contactID: Int32, beganTime: Double, lastSeenTime: Double, point: CGPoint)?
     private var lastBottomTapTime: Double = -.infinity
+    // The contact that completed the last corner double tap. Its remaining
+    // frames are ignored until it lifts, so a third tap cannot fire again.
+    private var lastFiredContactID: Int32?
 
     public var typingCooldown: Double = 0.80
     public var cornerDoubleTapWindow: Double = 0.35
@@ -67,6 +70,11 @@ public final class GestureEngine {
 
     public func reset() {
         state = .idle
+        // Half-completed taps must not survive a reset, or the first tap
+        // before it pairs with one after it.
+        pendingCornerTap = nil
+        lastBottomTapTime = -.infinity
+        lastFiredContactID = nil
     }
 
     public func process(frame: TouchFrame, fine: Bool, edges: EdgeZone) -> [GestureEvent] {
@@ -81,13 +89,18 @@ public final class GestureEngine {
             return wasTracking ? [.cancelled] : []
         }
 
-        if let pending = pendingCornerTap,
-           frame.timestamp - pending.time > cornerDoubleTapWindow {
-            pendingCornerTap = nil
-        }
-
         let active = frame.samples.filter {
             $0.phase == .began || $0.phase == .moved
+        }
+
+        // A pending tap expires once its finger has been unseen longer than
+        // the window. A contact still in the frame keeps its pending tap: a
+        // sparse frame stream would otherwise re-arm it as fresh and reset
+        // beganTime, so a long hold could still end in a fresh-looking tap.
+        if let pending = pendingCornerTap,
+           frame.timestamp - pending.lastSeenTime > cornerDoubleTapWindow,
+           !active.contains(where: { $0.id == pending.contactID }) {
+            pendingCornerTap = nil
         }
 
         switch state {
@@ -105,15 +118,41 @@ public final class GestureEngine {
             }
 
             if let corner = edges.corner(at: point) {
-                if let pending = pendingCornerTap,
-                   pending.corner == corner,
-                   frame.timestamp - pending.time >= minimumTapGap,
-                   frame.timestamp - pending.time <= cornerDoubleTapWindow,
-                   distance(pending.point, point) <= 0.05 {
-                    pendingCornerTap = nil
-                    return [.cornerDoubleTap(corner)]
+                if touch.phase == .began {
+                    // A new contact ends the suppression of the contact that
+                    // completed the previous double tap.
+                    lastFiredContactID = nil
+
+                    // Only a newly begun contact completes the pending tap; a
+                    // contact that slid into the corner starts its own instead.
+                    if let pending = pendingCornerTap,
+                       pending.corner == corner,
+                       frame.timestamp - pending.lastSeenTime >= minimumTapGap,
+                       frame.timestamp - pending.lastSeenTime <= cornerDoubleTapWindow,
+                       pending.lastSeenTime - pending.beganTime <= tapDuration,
+                       distance(pending.point, point) <= 0.05 {
+                        pendingCornerTap = nil
+                        lastFiredContactID = touch.id
+                        return [.cornerDoubleTap(corner)]
+                    }
+                    pendingCornerTap = (corner, touch.id, frame.timestamp, frame.timestamp, point)
+                    return []
                 }
-                pendingCornerTap = (corner, frame.timestamp, point)
+
+                // The contact that owns the pending tap is still down: hold
+                // it open so a long rest never looks like a fresh tap.
+                if let pending = pendingCornerTap,
+                   pending.contactID == touch.id {
+                    pendingCornerTap?.lastSeenTime = frame.timestamp
+                    pendingCornerTap?.point = point
+                    return []
+                }
+
+                if touch.id == lastFiredContactID {
+                    return []
+                }
+
+                pendingCornerTap = (corner, touch.id, frame.timestamp, frame.timestamp, point)
                 return []
             }
 
@@ -201,6 +240,8 @@ public final class GestureEngine {
         }
 
         if abs(dx) >= bottomSwipeThreshold, abs(dx) > abs(dy) {
+            // A swipe ends any pending tap; a later tap is not its pair.
+            lastBottomTapTime = -.infinity
             return [.mediaSwipe(dx > 0 ? .next : .previous)]
         }
 
@@ -217,6 +258,8 @@ public final class GestureEngine {
             return []
         }
 
+        // A held or moving contact is not a tap; it also ends the pending tap.
+        lastBottomTapTime = -.infinity
         return [.ended(.bottom)]
     }
 

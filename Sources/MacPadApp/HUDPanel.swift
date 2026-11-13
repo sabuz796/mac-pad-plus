@@ -236,10 +236,6 @@ final class HUDPanel: NSPanel {
         })
     }
 
-    func refreshAppearance() {
-        hudView.setOpaque(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
-    }
-
     private func position() {
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main

@@ -40,4 +40,10 @@ final class SettingsModelTests: XCTestCase {
         let decoded = try JSONDecoder().decode(AppSettings.self, from: data)
         XCTAssertEqual(decoded.cornerActions, original.cornerActions)
     }
+
+    func testEveryCornerActionRoundTripsThroughJSON() throws {
+        let data = try JSONEncoder().encode(CornerAction.allCases)
+        let decoded = try JSONDecoder().decode([CornerAction].self, from: data)
+        XCTAssertEqual(decoded.map(\.rawValue), CornerAction.allCases.map(\.rawValue))
+    }
 }

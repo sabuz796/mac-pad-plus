@@ -4,9 +4,6 @@ import Foundation
 
 // List every window in the menu bar region and who owns it.
 let list = CGWindowListCopyWindowInfo([.excludeDesktopElements], CGWindowID(0)) as! [[String: Any]]
-let screens = NSScreen.screens
-let menuY = (screens.first?.frame.maxY ?? 900)
-let menuBarBand = CGRect(x: 0, y: menuY - 40, width: 100000, height: 60)
 
 for window in list {
     guard let boundsDict = window[kCGWindowBounds as String] as? [String: CGFloat] else { continue }

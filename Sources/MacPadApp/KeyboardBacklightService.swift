@@ -14,6 +14,7 @@ final class KeyboardBacklightService {
     private let keyboardID: UInt32
     private let getBrightness: GetBrightness?
     private let getSelector = NSSelectorFromString("brightnessForKeyboard:")
+    private let idsSelector = NSSelectorFromString("copyKeyboardBacklightIDs")
 
     init() {
         _ = dlopen(
@@ -28,8 +29,15 @@ final class KeyboardBacklightService {
         }
 
         let object = cls.init()
+        // perform raises on a missing selector, so it must be checked first.
+        guard object.responds(to: idsSelector), object.responds(to: getSelector) else {
+            client = nil
+            keyboardID = 0
+            getBrightness = nil
+            return
+        }
         client = object
-        let ids = (object.perform(NSSelectorFromString("copyKeyboardBacklightIDs"))?
+        let ids = (object.perform(idsSelector)?
             .takeRetainedValue() as? [NSNumber]) ?? []
         keyboardID = ids.first?.uint32Value ?? 0
         getBrightness = class_getMethodImplementation(cls, getSelector)

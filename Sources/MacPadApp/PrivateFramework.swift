@@ -1,21 +1,4 @@
 import Darwin
-import Foundation
-
-enum Trace {
-    static func log(_ message: String) {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss.SSS"
-        let line = "\(formatter.string(from: Date())) \(message)\n"
-        let url = URL(fileURLWithPath: "/tmp/macpad-trace.log")
-        if let handle = try? FileHandle(forWritingTo: url) {
-            _ = try? handle.seekToEnd()
-            _ = try? handle.write(contentsOf: Data(line.utf8))
-            try? handle.close()
-        } else {
-            try? Data(line.utf8).write(to: url)
-        }
-    }
-}
 
 final class PrivateFramework {
     private let handle: UnsafeMutableRawPointer?

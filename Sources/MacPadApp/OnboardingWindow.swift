@@ -5,10 +5,6 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
     private let window: NSWindow
     var onClose: (() -> Void)?
 
-    var isVisible: Bool {
-        window.isVisible
-    }
-
     init(
         model: AppModel,
         store: SettingsStore,
@@ -41,7 +37,6 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
     }
 
     func show() {
-        NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }

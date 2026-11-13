@@ -82,6 +82,13 @@ struct CornerTutorialView: View {
         case .screenshot: return "Screenshot"
         case .shortcut: return "Shortcut"
         case .keyCombo: return "Key combo"
+        case .muteMicrophone: return "Mic muted"
+        case .nextOutput: return "Next output"
+        case .missionControl: return "Mission Control"
+        case .screenSaver: return "Screen saver"
+        case .playPause: return "Play/Pause"
+        case .nextTrack: return "Next track"
+        case .previousTrack: return "Previous track"
         }
     }
 

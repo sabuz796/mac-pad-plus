@@ -7,6 +7,7 @@ final class SettingsStore: ObservableObject {
 
     private let url: URL
     private var cancellables = Set<AnyCancellable>()
+    private var hasUnsavedChanges = false
 
     init() {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -17,6 +18,9 @@ final class SettingsStore: ObservableObject {
 
         $settings
             .dropFirst()
+            .handleEvents(receiveOutput: { [weak self] _ in
+                self?.hasUnsavedChanges = true
+            })
             .debounce(for: .milliseconds(250), scheduler: RunLoop.main)
             .sink { [weak self] value in
                 self?.save(value)
@@ -24,18 +28,31 @@ final class SettingsStore: ObservableObject {
             .store(in: &cancellables)
     }
 
+    /// Saves now, so a quit before the 250 ms debounce keeps the change.
+    func flush() {
+        // Without a change, a file that failed to load must stay on disk
+        // instead of being replaced by the defaults.
+        guard hasUnsavedChanges else { return }
+        save(settings)
+    }
+
     private static func load(from url: URL) -> AppSettings {
-        guard let data = try? Data(contentsOf: url),
-              let decoded = try? JSONDecoder().decode(AppSettings.self, from: data) else {
+        guard let data = try? Data(contentsOf: url) else {
             return AppSettings()
         }
-        return decoded
+        do {
+            return try JSONDecoder().decode(AppSettings.self, from: data)
+        } catch {
+            NSLog("MacPad+ settings file could not be read, using defaults: \(error)")
+            return AppSettings()
+        }
     }
 
     private func save(_ value: AppSettings) {
         do {
             let data = try JSONEncoder().encode(value)
             try data.write(to: url, options: .atomic)
+            hasUnsavedChanges = false
         } catch {
             NSLog("MacPad settings save failed: \(error)")
         }

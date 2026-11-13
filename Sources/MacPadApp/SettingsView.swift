@@ -10,6 +10,8 @@ struct SettingsView: View {
 
     let onLaunchAtLoginChange: (Bool) -> Void
     @State private var selectedTab: Int
+    @Namespace private var sidebarSelection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
         store: SettingsStore,
@@ -56,7 +58,8 @@ struct SettingsView: View {
                 SidebarRow(
                     name: Self.sections[index].name,
                     icon: Self.sections[index].icon,
-                    selected: selectedTab == index
+                    selected: selectedTab == index,
+                    namespace: sidebarSelection
                 ) {
                     selectedTab = index
                 }
@@ -67,6 +70,7 @@ struct SettingsView: View {
         .padding(10)
         .frame(width: 172)
         .background(.regularMaterial)
+        .animation(reduceMotion ? nil : Motion.snap, value: selectedTab)
     }
 
     private static let sections: [(name: String, icon: String)] = [
@@ -101,13 +105,10 @@ struct SettingsView: View {
 
                 Divider().opacity(0.6)
 
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(appleGreen)
-                        .font(.system(size: 12))
-                        .frame(width: 18)
+                HStack(spacing: 10) {
+                    IconTile(symbol: "checkmark.circle.fill")
                     Text("Running on this Mac")
-                        .font(.callout)
+                        .font(Theme.titleFont)
                     Spacer()
                     Text(AppInfo.version)
                         .font(.system(.caption, design: .monospaced))
@@ -171,6 +172,14 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
+                }
+
+                if store.settings.mediaStripEnabled {
+                    Text("Bottom middle: swipe to skip a track, double-tap to play or pause.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
 
@@ -271,6 +280,17 @@ struct SettingsView: View {
                         store.settings.keyboardEdgeEnabled.toggle()
                     }
                 }
+
+                Divider().opacity(0.6)
+
+                SettingToggleRow(
+                    icon: "forward.fill",
+                    name: "Media strip",
+                    help: "Bottom middle: swipe to skip a track, double-tap to play or pause.",
+                    isOn: store.settings.mediaStripEnabled
+                ) {
+                    store.settings.mediaStripEnabled.toggle()
+                }
             }
         }
     }
@@ -289,9 +309,12 @@ struct SettingsView: View {
         case .mute: return "Toggles the system mute."
         case .lock: return "Needs Accessibility."
         case .sleepDisplay: return "Sleeps the whole Mac."
-        case .screenshot: return "Needs Screen Recording."
+        case .screenshot: return "Needs Accessibility."
         case .shortcut: return "Needs the Shortcuts app."
         case .keyCombo: return "Needs Accessibility."
+        case .muteMicrophone: return "Toggles the input device mute."
+        case .nextOutput: return "Switches the default output device."
+        case .missionControl, .screenSaver, .playPause, .nextTrack, .previousTrack: return nil
         }
     }
 
@@ -473,6 +496,7 @@ private struct SidebarRow: View {
     let name: String
     let icon: String
     let selected: Bool
+    let namespace: Namespace.ID
     let action: () -> Void
 
     @State private var hovering = false
@@ -489,10 +513,16 @@ private struct SidebarRow: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(Color.primary.opacity(selected ? 0.08 : (hovering ? 0.04 : 0)))
-            )
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(Color.primary.opacity(0.09))
+                        .matchedGeometryEffect(id: "sidebarSelection", in: namespace)
+                } else if hovering {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(Color.primary.opacity(0.04))
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -512,8 +542,8 @@ struct SettingCard<Content: View>: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.primary.opacity(0.05))
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                .fill(Theme.surface)
         )
     }
 }
@@ -529,15 +559,12 @@ struct SettingToggleRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 18)
+            IconTile(symbol: icon)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
                     Text(name)
-                        .font(.callout)
+                        .font(Theme.titleFont)
                     if !help.isEmpty {
                         InfoBadge(text: help)
                     }
@@ -567,28 +594,30 @@ struct LinkRow: View {
     let url: URL
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 18)
-
-            Text(name)
-                .font(.callout)
-                .foregroundStyle(.tint)
-
-            Spacer()
-
-            Image(systemName: "arrow.up.right")
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.tertiary)
-        }
-        .contentShape(Rectangle())
-        .hoverHighlight()
-        .onTapGesture {
+        Button {
             NSWorkspace.shared.open(url)
+        } label: {
+            HStack(spacing: 10) {
+                IconTile(symbol: icon)
+
+                Text(name)
+                    .font(Theme.titleFont)
+                    .foregroundStyle(.tint)
+
+                Spacer()
+
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.tertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .accessibilityElement(children: .ignore)
+        .buttonStyle(.plain)
+        .hoverHighlight()
+        // No accessibilityElement(children: .ignore) here: it replaces the
+        // Button's element and can drop its button trait and action.
         .accessibilityLabel(name)
+        .accessibilityHint("Opens in your browser")
     }
 }

@@ -12,7 +12,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: StatusItemController!
     private var onboardingWindow: OnboardingWindow?
     private var settingsWindow: SettingsWindow?
-    private var wakeObservers: [NSObjectProtocol] = []
     private var cancellables = Set<AnyCancellable>()
     private var onboardingFinished = false
 
@@ -62,6 +61,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.permission.request()
         }
 
+        // A quit or a crash can leave the microphone muted.
+        AudioRoutingService.shared.restoreIfNeeded()
+
         typingMonitor = TypingMonitor()
         typingMonitor.onKeyDown = { [weak self] in
             self?.controller.noteTyping()
@@ -70,7 +72,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusItem = StatusItemController(
             model: model,
-            store: store,
             onOpenSettings: { [weak self] in
                 self?.showSettings()
             },
@@ -86,21 +87,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         statusItem.show()
 
-        observeWake()
-
         if !store.settings.hasCompletedOnboarding {
             showOnboarding()
         }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        // The 250 ms save debounce never fires during a quick quit.
+        store.flush()
+        AudioRoutingService.shared.restoreIfNeeded()
         controller?.stop()
         typingMonitor?.stop()
         permission.stop()
         CursorFreeze.shared.stop()
-        for observer in wakeObservers {
-            NSWorkspace.shared.notificationCenter.removeObserver(observer)
-        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -116,9 +115,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self?.setLaunchAtLogin(value)
                 }
             )
-            window.onClose = { [weak self] in
-                self?.updateActivationPolicy()
-            }
             settingsWindow = window
         }
         settingsWindow?.show()
@@ -145,21 +141,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func finishOnboarding() {
-        guard !onboardingFinished else {
-            updateActivationPolicy()
-            return
-        }
+        guard !onboardingFinished else { return }
         onboardingFinished = true
         store.settings.hasCompletedOnboarding = true
         onboardingWindow?.close()
         onboardingWindow = nil
-        updateActivationPolicy()
-    }
-
-    private func updateActivationPolicy() {
-        let settingsVisible = settingsWindow?.isVisible ?? false
-        let onboardingVisible = onboardingWindow?.isVisible ?? false
-        NSApp.setActivationPolicy(settingsVisible || onboardingVisible ? .regular : .accessory)
     }
 
     private func setLaunchAtLogin(_ value: Bool) {
@@ -173,18 +159,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.lastError = "Login item could not be updated: \(error.localizedDescription)"
             store.settings.launchAtLogin = SMAppService.mainApp.status == .enabled
         }
-    }
-
-    private func observeWake() {
-        let center = NSWorkspace.shared.notificationCenter
-        wakeObservers.append(
-            center.addObserver(
-                forName: NSWorkspace.didWakeNotification,
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                self?.controller.restart()
-            }
-        )
     }
 }

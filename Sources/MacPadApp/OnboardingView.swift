@@ -73,15 +73,16 @@ struct OnboardingView: View {
 
                 Spacer()
 
-                Button(page == 4 ? "Finish" : "Continue") {
+                OnboardingPrimaryButton(
+                    title: page == 4 ? "Finish" : "Continue",
+                    isDefault: true
+                ) {
                     if page == 4 {
                         onFinish()
                     } else {
                         page += 1
                     }
                 }
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
             }
             .padding(20)
         }
@@ -122,7 +123,7 @@ struct OnboardingView: View {
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
                 .multilineTextAlignment(.center)
 
-            Text("macOS uses this permission to let MacPad+ read trackpad touches, send media keys, and keep the pointer still while you slide. It reads a key combo only when you record one for the Key combo action. It does not look at your screen.")
+            Text("MacPad+ needs this permission for the typing guard, media keys, Lock screen, Key combo, and keeping the pointer still while you slide. It reads trackpad touches without this permission. It reads a key combo only when you record one for the Key combo action. It does not look at your screen.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 500)
@@ -132,10 +133,9 @@ struct OnboardingView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                Button("Open System Settings") {
+                OnboardingPrimaryButton(title: "Open System Settings") {
                     permission.request()
                 }
-                .buttonStyle(.borderedProminent)
 
                 Text("Turn on MacPad+ in Privacy & Security > Accessibility. Then come back here.")
                     .font(.caption)
@@ -150,7 +150,7 @@ struct OnboardingView: View {
             Text("Try the edges.")
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
 
-            Text("Slide one finger up or down the left edge. Then try the right edge.")
+            Text("Slide one finger up or down the left edge. Then try the right edge. Swipe the bottom middle to skip a track, or double-tap it to play or pause.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
 
@@ -193,7 +193,7 @@ struct OnboardingView: View {
             CornerTutorialView()
                 .frame(width: 360, height: 170)
 
-            Text("Double-tap a corner to run its action. Pick one per corner on the Corners page: Mute, Lock screen, Sleep Mac, Screenshot, Shortcut, or Key combo. Top-right mutes by default.")
+            Text("Double-tap a corner to run its action. Pick one per corner on the Corners page. Thirteen actions include Mute, Lock screen, Screenshot, media keys, and Shortcuts. Top-right mutes by default.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 500)
@@ -272,5 +272,42 @@ private struct TrackpadDemoView: View {
                 rightY = 0.3
             }
         }
+    }
+}
+
+/// The system bordered-prominent button drew its label outside its capsule in
+/// the live onboarding window. This draws both in one SwiftUI view.
+private struct OnboardingPrimaryButton: View {
+    let title: String
+    var isDefault = false
+    let action: () -> Void
+
+    var body: some View {
+        if isDefault {
+            base.keyboardShortcut(.defaultAction)
+        } else {
+            base
+        }
+    }
+
+    private var base: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 30)
+                .background(Capsule().fill(Color.accentColor))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(OnboardingPrimaryButtonStyle())
+        .accessibilityLabel(title)
+    }
+}
+
+private struct OnboardingPrimaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }

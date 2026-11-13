@@ -21,8 +21,35 @@ enum SystemActions {
         return true
     }
 
+    private typealias SendDockNotification = @convention(c) (CFString, UInt32) -> Void
+
+    private static let dockNotification: SendDockNotification? = {
+        let paths = [
+            "/System/Library/PrivateFrameworks/CoreDock.framework/CoreDock",
+            "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices"
+        ]
+        for path in paths {
+            guard let handle = dlopen(path, RTLD_NOW),
+                  let symbol = dlsym(handle, "CoreDockSendNotification") else {
+                continue
+            }
+            return unsafeBitCast(symbol, to: SendDockNotification.self)
+        }
+        return nil
+    }()
+
+    static func missionControl() -> Bool {
+        guard let dockNotification else { return false }
+        dockNotification("com.apple.expose.awake" as CFString, 0)
+        return true
+    }
+
     static func sleepMac() -> Bool {
         run("/usr/bin/pmset", ["sleepnow"])
+    }
+
+    static func screenSaver() -> Bool {
+        run("/usr/bin/open", ["-a", "/System/Library/CoreServices/ScreenSaverEngine.app"])
     }
 
     static func screenshot() -> Bool {

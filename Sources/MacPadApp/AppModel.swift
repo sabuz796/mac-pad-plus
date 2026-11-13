@@ -11,7 +11,6 @@ final class AppModel: ObservableObject {
     @Published var gestureAvailable = false
     @Published var lastError: String?
     @Published var lastGestureEdge: Edge?
-    @Published var isMuted = false
     @Published var keyboardAvailable = false
 
     var onOpenSettings: (() -> Void)?

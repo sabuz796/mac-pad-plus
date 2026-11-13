@@ -24,6 +24,13 @@ public enum CornerAction: String, CaseIterable, Codable, Hashable, Sendable {
     case screenshot
     case shortcut
     case keyCombo
+    case muteMicrophone
+    case nextOutput
+    case missionControl
+    case screenSaver
+    case playPause
+    case nextTrack
+    case previousTrack
 
     public var displayName: String {
         switch self {
@@ -33,6 +40,13 @@ public enum CornerAction: String, CaseIterable, Codable, Hashable, Sendable {
         case .screenshot: return "Screenshot"
         case .shortcut: return "Shortcut"
         case .keyCombo: return "Key combo"
+        case .muteMicrophone: return "Toggle mic"
+        case .nextOutput: return "Next output"
+        case .missionControl: return "Mission Control"
+        case .screenSaver: return "Screen saver"
+        case .playPause: return "Play/Pause"
+        case .nextTrack: return "Next track"
+        case .previousTrack: return "Previous track"
         }
     }
 
@@ -44,6 +58,13 @@ public enum CornerAction: String, CaseIterable, Codable, Hashable, Sendable {
         case .screenshot: return "camera.fill"
         case .shortcut: return "bolt.fill"
         case .keyCombo: return "command"
+        case .muteMicrophone: return "mic.slash.fill"
+        case .nextOutput: return "hifispeaker.fill"
+        case .missionControl: return "rectangle.3.group"
+        case .screenSaver: return "moon.stars.fill"
+        case .playPause: return "playpause.fill"
+        case .nextTrack: return "forward.end.fill"
+        case .previousTrack: return "backward.end.fill"
         }
     }
 }
