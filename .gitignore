@@ -10,3 +10,4 @@ xcuserdata/
 .agents/
 .claude/
 skills-lock.json
+.archify/
