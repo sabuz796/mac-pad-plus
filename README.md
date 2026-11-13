@@ -117,7 +117,7 @@ Tests/                 unit tests for the core
 Scripts/               build, icon, and spike scripts
 ```
 
-The hot path is event driven. It reads a contact frame, updates a small state machine, writes the system level only when the quantized value changes, and sends at most one HUD update per 1/16 step. The HUD uses Core Animation layers, not SwiftUI layout.
+The hot path is event driven. It reads a contact frame, updates a small state machine, writes the system level only when the quantized value changes, and updates the HUD with that same value. The HUD, the menu panel, and onboarding show the same percent. The HUD uses Core Animation layers, not SwiftUI layout.
 
 ## Known limits
 

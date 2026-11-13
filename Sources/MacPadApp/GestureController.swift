@@ -216,6 +216,12 @@ final class GestureController {
                     } else {
                         self.model.volume = systemValue
                     }
+                    // Show the level that was set, not the finger position,
+                    // so the HUD matches the panel and onboarding readouts.
+                    if settings.hudEnabled {
+                        let symbol = target == .brightness ? "sun.max.fill" : "speaker.wave.2.fill"
+                        self.hud.show(level: systemValue, symbol: symbol, duration: settings.hudDuration)
+                    }
                 }
             }
 
@@ -223,12 +229,6 @@ final class GestureController {
             if segment != lastSegment {
                 lastSegment = segment
                 let atLimit = segment == 0 || segment == mapper.segments
-                if settings.hudEnabled {
-                    let symbol = target == .brightness ? "sun.max.fill" : "speaker.wave.2.fill"
-                    DispatchQueue.main.async { [weak self] in
-                        self?.hud.show(level: value, symbol: symbol, duration: settings.hudDuration)
-                    }
-                }
                 DispatchQueue.main.async { [weak self] in
                     self?.haptics.tick(strength: settings.haptics, atLimit: atLimit)
                 }

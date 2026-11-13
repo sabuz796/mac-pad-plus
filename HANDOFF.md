@@ -131,7 +131,7 @@ Version: 0.1.0. Build: 1.
 
 ## Maintenance
 
-1. After the next code change, run `./Scripts/build.sh --install` and confirm the menu panel still shows no Accessibility warning.
+1. Rebuild with `./Scripts/build.sh --install`. Accessibility stays granted.
 2. Replace the placeholder repository URL in `AppInfo.swift` before publishing.
 3. Add screenshots or a short recording. Screen capture is blocked in this session.
 
@@ -144,7 +144,7 @@ Version: 0.1.0. Build: 1.
 - Single tap does nothing for play/pause and mute. Double-tap works. The 80 ms minimum gap stops duplicate contact frames from counting as a double-tap.
 - Login item registration requires a proper signed app bundle. Ad-hoc builds may fail.
 - Cursor freeze holds the pointer and hides it. The event tap may fail without Accessibility, but the 60 Hz warp timer works without it. The watchdog releases the pointer after 1.2 seconds if a slide is missed.
-- An ad-hoc build loses Accessibility on every rebuild, because macOS knows it only by its code hash. Builds signed with `MacPad Dev` are known by bundle ID and certificate, so they keep the grant. Confirmed on 2026-11-13: after a second `--install`, the menu panel showed no Accessibility warning. That rebuild had no source change, so a rebuild after a code change is still to be confirmed.
+- An ad-hoc build loses Accessibility on every rebuild, because macOS knows it only by its code hash. Builds signed with `MacPad Dev` are known by bundle ID and certificate, so they keep the grant. Confirmed by the user: a rebuild with no source change and a rebuild after a code change (2026-11-14, HUD fix) both kept the grant.
 - The typing guard does not work without Accessibility. `CGEventSource.secondsSinceLastEventType` was tested as a permission-free fallback and did not track typing, so it was not used.
 - No macOS 13 or Intel test machine is available.
 - Wake crash: `~/Library/Logs/DiagnosticReports/MacPadPlus-2026-11-13-170311.ips` shows `MTDeviceStop` crashing inside the private framework when the wake observer called `restart()`. The automatic restart is removed. A safe restart that does not call `MTDeviceStop` on the old device is not designed yet. If the trackpad stops after sleep, relaunch the app.
@@ -224,3 +224,4 @@ Version: 0.1.0. Build: 1.
 - Clean install (2026-11-13): removed the app, `Application Support/MacPadPlus`, the preferences plist, and CrashReporter metadata. Reset Accessibility with `tccutil`. Unregistered the login item; macOS keeps it as a disabled record. Installed the final build. The app runs as `type="UIElement"` and onboarding is the only onscreen window.
 - Onboarding button fix (2026-11-13): the live system button drew its label above the capsule; the off-screen page 0 and permission page render correctly with the custom button. The installed bundle is updated. The running process is the old build; quit and reopen to load the fix. No screen capture, so live confirmation is pending.
 - Audit round 4 (2026-11-13): 50 unit tests pass; release build passes with only the existing x86_64 deprecation warning. Red-green confirmed: the three edge-entry tests, the full-pull backlight test, and the unknown-action settings test failed before their fixes and pass after. `--self-test` prints brightness ok and volume ok with the new read-back check. Not tested: an external display as main, the YouTube front-app rule, and mic state after quit.
+- HUD percent (2026-11-14): the HUD showed the raw finger position, redrawn only at each 1/16 segment boundary, while the panel and onboarding showed the level that was set. The HUD was about 3 percent off. It now shows the set level and updates when that level changes. User-confirmed: the HUD and the panel match.
