@@ -7,11 +7,11 @@ struct TrackpadMapView: View {
     let swapSides: Bool
 
     private var leftTint: Color {
-        swapSides ? Color(nsColor: .white) : Color(nsColor: .systemYellow)
+        swapSides ? Color.primary : Color(nsColor: .systemYellow)
     }
 
     private var rightTint: Color {
-        swapSides ? Color(nsColor: .systemYellow) : Color(nsColor: .white)
+        swapSides ? Color(nsColor: .systemYellow) : Color.primary
     }
 
     var body: some View {
@@ -22,7 +22,7 @@ struct TrackpadMapView: View {
 
             ZStack {
                 RoundedRectangle(cornerRadius: 18)
-                    .fill(Color(nsColor: .underPageBackgroundColor))
+                    .fill(Color(nsColor: .controlBackgroundColor))
                     .overlay(
                         RoundedRectangle(cornerRadius: 18)
                             .stroke(Color.primary.opacity(0.08), lineWidth: 1)

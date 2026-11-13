@@ -21,7 +21,6 @@ public final class GestureEngine {
         var id: Int32
         var edge: Edge
         var start: CGPoint
-        var last: CGPoint
         var startTime: Double
         var axisLocked: Bool?
     }
@@ -156,6 +155,11 @@ public final class GestureEngine {
                 return []
             }
 
+            // Only a finger that lands in an edge starts a slide. Pointer
+            // movement that drifts in, or a contact a cancel left behind,
+            // must not.
+            guard touch.phase == .began else { return [] }
+
             guard let edge = edges.edge(at: point) else {
                 return []
             }
@@ -164,7 +168,6 @@ public final class GestureEngine {
                 id: touch.id,
                 edge: edge,
                 start: point,
-                last: point,
                 startTime: frame.timestamp,
                 axisLocked: nil
             ))
@@ -179,7 +182,6 @@ public final class GestureEngine {
             let point = CGPoint(x: CGFloat(sample.x), y: CGFloat(sample.y))
             let dx = Float(point.x - tracked.start.x)
             let dy = Float(point.y - tracked.start.y)
-            tracked.last = point
 
             if sample.phase == .cancelled {
                 state = .idle

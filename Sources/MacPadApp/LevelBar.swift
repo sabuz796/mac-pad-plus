@@ -92,38 +92,21 @@ struct MenuSwitch: View {
         }
         .buttonStyle(.plain)
         .animation(Motion.knob, value: isOn)
-        .accessibilityElement(children: .ignore)
+        // No accessibilityElement(children: .ignore): it replaces the Button's
+        // element and can drop its action. The label has no text to merge.
         .accessibilityLabel(label)
         .accessibilityValue(isOn ? "On" : "Off")
         .accessibilityAddTraits(.isButton)
     }
 }
 
-/// One continuous level bar: quiet track, animated fill. Replaces segment rows.
-struct LevelBar: View {
-    let value: Float
-    let tint: Color
-
-    var body: some View {
-        GeometryReader { proxy in
-            let width = max(6, proxy.size.width * CGFloat(max(min(value, 1), 0)))
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.10))
-                Capsule().fill(tint).frame(width: width)
-            }
-        }
-        .frame(height: 8)
-        .animation(Motion.glide, value: value)
-        .accessibilityHidden(true)
-    }
-}
-
 /// The app mark: two vertical rails, yellow and primary.
+/// Primary, not white, so the second rail shows on a light menu bar panel.
 struct RailMark: View {
     var body: some View {
         HStack(spacing: 3) {
             Capsule().fill(Color(nsColor: .systemYellow)).frame(width: 4, height: 16)
-            Capsule().fill(Color(nsColor: .white)).frame(width: 4, height: 16)
+            Capsule().fill(Color.primary).frame(width: 4, height: 16)
         }
     }
 }
@@ -152,40 +135,65 @@ struct RailGlyph: View {
     }
 }
 
-/// The two levels, side by side, as the panel's focal object.
+/// The two levels as the panel's focal object. Each level is a vertical
+/// rail at the card's edge, like the trackpad edge that drives it.
 struct LevelCard: View {
     let brightness: Float
     let volume: Float
 
     var body: some View {
-        HStack(spacing: 0) {
-            LevelPane(
-                icon: "sun.max.fill",
-                name: "Brightness",
-                value: brightness,
-                tint: Color(nsColor: .systemYellow)
-            )
+        HStack(spacing: 12) {
+            LevelRail(value: brightness, tint: Color(nsColor: .systemYellow))
 
-            Divider()
-                .frame(height: 56)
-                .opacity(0.6)
+            HStack(spacing: 0) {
+                LevelReadout(
+                    icon: "sun.max.fill",
+                    name: "Brightness",
+                    value: brightness,
+                    tint: Color(nsColor: .systemYellow)
+                )
+                LevelReadout(
+                    icon: "speaker.wave.2.fill",
+                    name: "Volume",
+                    value: volume,
+                    tint: .primary
+                )
+            }
 
-            LevelPane(
-                icon: "speaker.wave.2.fill",
-                name: "Volume",
-                value: volume,
-                tint: Color(nsColor: .white)
-            )
+            LevelRail(value: volume, tint: .primary)
         }
-        .padding(.vertical, 12)
+        .padding(12)
         .background(
             RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                 .fill(Theme.surface)
         )
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+        )
     }
 }
 
-private struct LevelPane: View {
+/// A vertical level rail, filled from the bottom.
+private struct LevelRail: View {
+    let value: Float
+    let tint: Color
+
+    var body: some View {
+        GeometryReader { proxy in
+            let height = max(8, proxy.size.height * CGFloat(max(min(value, 1), 0)))
+            ZStack(alignment: .bottom) {
+                Capsule().fill(Color.primary.opacity(0.10))
+                Capsule().fill(tint).frame(height: height)
+            }
+        }
+        .frame(width: 8, height: 64)
+        .animation(Motion.glide, value: value)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct LevelReadout: View {
     let icon: String
     let name: String
     let value: Float
@@ -196,7 +204,7 @@ private struct LevelPane: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(spacing: 2) {
             HStack(spacing: 5) {
                 Image(systemName: icon)
                     .font(.system(size: 10, weight: .semibold))
@@ -215,11 +223,8 @@ private struct LevelPane: View {
                     .font(Theme.unitFont)
                     .foregroundStyle(.secondary)
             }
-
-            LevelBar(value: value, tint: tint)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
         .accessibilityValue("\(percent) percent")

@@ -12,10 +12,10 @@ final class GestureController {
     }
 
     private let model: AppModel
-    private let store: SettingsStore
     private let brightness = BrightnessService()
     private let volume = VolumeService()
     private let media = MediaService()
+    private let browserSkip = BrowserSkipService()
     private let audioRouting = AudioRoutingService.shared
     private let keyboard = KeyboardBacklightService()
     private let haptics = HapticService.shared
@@ -24,6 +24,9 @@ final class GestureController {
     private let source = MultitouchSource()
     private let engine = GestureEngine()
     private let mapper = ValueMapper()
+    // Each illumination key press moves the backlight one of 16 steps. This
+    // is a hardware step count, not the HUD and haptic segment count.
+    private let keyboardSteps = 16
     private let queue = DispatchQueue(label: "app.macpad.gesture", qos: .userInteractive)
 
     private let lock = NSLock()
@@ -48,7 +51,6 @@ final class GestureController {
 
     init(model: AppModel, store: SettingsStore) {
         self.model = model
-        self.store = store
         snapshot = store.settings
     }
 
@@ -126,6 +128,12 @@ final class GestureController {
         if settings.requireModifier,
            !flags.contains(.maskSecondaryFn),
            !flags.contains(.maskAlternate) {
+            // Releasing the key mid-slide drops every later frame, the lift
+            // too, so end the slide now instead of leaving the pointer frozen.
+            if gestureActive {
+                engine.reset()
+                finish(cancelled: true)
+            }
             return
         }
 
@@ -163,14 +171,17 @@ final class GestureController {
 
             lastSystemValue = -1
             lastSegment = -1
-            gestureActive = true
-            scheduleWatchdog()
 
             if edge == .left || edge == .right || isKeyboardEdge(edge, settings: settings) {
+                // Only level slides freeze the pointer, so only they need the
+                // watchdog. A bottom swipe never sends .moved to re-arm it, so
+                // a hold past 1.2 s would reset the engine mid-swipe.
+                gestureActive = true
+                scheduleWatchdog()
                 let target = target(for: edge, settings: settings)
                 startValue = currentValue(for: target)
                 if target == .keyboard {
-                    keyboardStep = Int((startValue * 16).rounded())
+                    keyboardStep = Int((startValue * Float(keyboardSteps)).rounded())
                     keyboardPickedUp = false
                 }
                 if settings.cursorFreeze {
@@ -211,7 +222,7 @@ final class GestureController {
             let segment = mapper.segment(value)
             if segment != lastSegment {
                 lastSegment = segment
-                let atLimit = segment == 0 || segment == 16
+                let atLimit = segment == 0 || segment == mapper.segments
                 if settings.hudEnabled {
                     let symbol = target == .brightness ? "sun.max.fill" : "speaker.wave.2.fill"
                     DispatchQueue.main.async { [weak self] in
@@ -237,18 +248,25 @@ final class GestureController {
 
         case .mediaSwipe(let direction):
             guard settings.mediaStripEnabled else { return }
-            let symbol = direction == .next ? "forward.end.fill" : "backward.end.fill"
-            let text = direction == .next ? "Next" : "Previous"
+            let forward = direction == .next
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
+                // YouTube in a browser seeks 10 s; anything else changes track.
+                let skipped = self.browserSkip.skip(forward: forward)
                 if settings.hudEnabled {
-                    self.hud.showMessage(
-                        symbol: symbol,
-                        text: text,
-                        duration: settings.hudDuration
-                    )
+                    let symbol: String
+                    let text: String
+                    if skipped {
+                        symbol = forward ? "goforward.10" : "gobackward.10"
+                        text = forward ? "+10 s" : "−10 s"
+                    } else {
+                        symbol = forward ? "forward.end.fill" : "backward.end.fill"
+                        text = forward ? "Next" : "Previous"
+                    }
+                    self.hud.showMessage(symbol: symbol, text: text, duration: settings.hudDuration)
                 }
-                if direction == .next {
+                guard !skipped else { return }
+                if forward {
                     self.media.next()
                 } else {
                     self.media.previous()
@@ -309,7 +327,7 @@ final class GestureController {
             runCornerAction(
                 symbol: "mic.slash.fill",
                 done: willMute ? "Mic muted" : "Mic on",
-                failed: "Could not mute mic",
+                failed: "Could not toggle mic",
                 settings: settings
             ) {
                 self.audioRouting.toggleMicrophoneMute()
@@ -483,8 +501,12 @@ final class GestureController {
     private func moveKeyboard(delta: Float, settings: AppSettings) {
         // Absolute: how far the finger has pulled from the top edge sets the
         // level. The starting point is the edge, so the pull is the position.
-        let value = min(max(-delta, 0), 1)
-        let step = Int((mapper.quantized(value, steps: 16) * 16).rounded())
+        let value = mapper.keyboardLevel(
+            delta: delta,
+            edgeWidth: settings.edgeWidth,
+            warmupDistance: engine.warmupDistance
+        )
+        let step = Int((mapper.quantized(value, steps: keyboardSteps) * Float(keyboardSteps)).rounded())
         // Pick up: every slide starts at 0, so following at once would drop
         // the backlight. Wait until the finger reaches the current level.
         if !keyboardPickedUp {
@@ -502,7 +524,7 @@ final class GestureController {
         let segment = mapper.segment(value)
         if segment != lastSegment {
             lastSegment = segment
-            let atLimit = segment == 0 || segment == 16
+            let atLimit = segment == 0 || segment == mapper.segments
             if settings.hudEnabled {
                 DispatchQueue.main.async { [weak self] in
                     self?.hud.show(level: value, symbol: "keyboard.fill", duration: settings.hudDuration)

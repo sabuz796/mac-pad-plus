@@ -165,7 +165,7 @@ struct OnboardingView: View {
                         .foregroundStyle(.secondary)
                 }
                 HStack(spacing: 5) {
-                    RailGlyph(edge: .right, tint: Color(nsColor: .white))
+                    RailGlyph(edge: .right, tint: .primary)
                     Text("Volume")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -204,7 +204,7 @@ struct OnboardingView: View {
         VStack(spacing: 16) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 48))
-                .foregroundStyle(.green)
+                .foregroundStyle(appleGreen)
                 .accessibilityHidden(true)
 
             Text("You're set.")
@@ -220,7 +220,7 @@ struct OnboardingView: View {
     private func edgeIndicator(_ title: String, active: Bool) -> some View {
         HStack(spacing: 6) {
             Circle()
-                .fill(active ? Color.green : Color.secondary.opacity(0.25))
+                .fill(active ? appleGreen : Color.secondary.opacity(0.25))
                 .frame(width: 8, height: 8)
             Text(title)
                 .font(.caption)

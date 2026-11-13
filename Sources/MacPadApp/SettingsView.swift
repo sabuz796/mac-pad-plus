@@ -2,16 +2,25 @@ import Foundation
 import MacPadCore
 import SwiftUI
 
-/// Settings page in the menu panel's design language:
-/// grouped cards, rail glyphs, green MenuSwitch controls.
+/// One settings pane as a grouped form. `SettingsWindow` shows the four
+/// panes in a toolbar, as Mac settings windows do.
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var model: AppModel
 
     let onLaunchAtLoginChange: (Bool) -> Void
-    @State private var selectedTab: Int
-    @Namespace private var sidebarSelection
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The pane this view shows: 0 General, 1 Edges, 2 Corners, 3 Feedback.
+    private let tab: Int
+
+    static let sections: [(name: String, icon: String)] = [
+        ("General", "gearshape"),
+        ("Edges", "rectangle.on.rectangle"),
+        ("Corners", "square.grid.2x2"),
+        ("Feedback", "waveform")
+    ]
+
+    /// Every pane has the same size, so the window doesn't jump between panes.
+    static let paneSize = NSSize(width: 560, height: 560)
 
     init(
         store: SettingsStore,
@@ -22,98 +31,63 @@ struct SettingsView: View {
         self.store = store
         self.model = model
         self.onLaunchAtLoginChange = onLaunchAtLoginChange
-        _selectedTab = State(initialValue: initialTab)
+        tab = initialTab
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-
-            Divider()
-
-            ScrollView {
-                Group {
-                    switch selectedTab {
-                    case 0:
-                        general
-                    case 1:
-                        edges
-                    case 2:
-                        corners
-                    default:
-                        feedback
-                    }
-                }
-                .padding(18)
-                .animation(.easeInOut(duration: 0.14), value: selectedTab)
+        Form {
+            switch tab {
+            case 0:
+                general
+            case 1:
+                edges
+            case 2:
+                corners
+            default:
+                feedback
             }
         }
-        .frame(width: 720, height: 520)
+        .formStyle(.grouped)
+        .frame(width: Self.paneSize.width, height: Self.paneSize.height)
+    }
+
+    /// A mini switch with its help text in view, not behind a popover.
+    private func toggleRow(_ title: String, detail: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .toggleStyle(.switch)
+        .controlSize(.mini)
+        // Green means "on" across the app, matching the menu panel switch.
         .tint(appleGreen)
-    }
-
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(Self.sections.indices, id: \.self) { index in
-                SidebarRow(
-                    name: Self.sections[index].name,
-                    icon: Self.sections[index].icon,
-                    selected: selectedTab == index,
-                    namespace: sidebarSelection
-                ) {
-                    selectedTab = index
-                }
-            }
-
-            Spacer()
-        }
-        .padding(10)
-        .frame(width: 172)
-        .background(.regularMaterial)
-        .animation(reduceMotion ? nil : Motion.snap, value: selectedTab)
-    }
-
-    private static let sections: [(name: String, icon: String)] = [
-        ("General", "gearshape"),
-        ("Edges", "rectangle.on.rectangle"),
-        ("Corners", "square.grid.2x2"),
-        ("Feedback", "waveform")
-    ]
-
-    private func sectionTitle(_ text: String) -> some View {
-        Text(text)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .padding(.top, 2)
     }
 
     // MARK: General
 
+    @ViewBuilder
     private var general: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            sectionTitle("App")
-
-            SettingCard {
-                SettingToggleRow(
-                    icon: "arrow.right.circle",
-                    name: "Launch at login",
-                    isOn: store.settings.launchAtLogin
-                ) {
-                    store.settings.launchAtLogin.toggle()
-                    onLaunchAtLoginChange(store.settings.launchAtLogin)
+        Section {
+            Toggle("Launch at login", isOn: Binding(
+                get: { store.settings.launchAtLogin },
+                set: { value in
+                    store.settings.launchAtLogin = value
+                    onLaunchAtLoginChange(value)
                 }
+            ))
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .tint(appleGreen)
 
-                Divider().opacity(0.6)
-
-                HStack(spacing: 10) {
-                    IconTile(symbol: "checkmark.circle.fill")
-                    Text("Running on this Mac")
-                        .font(Theme.titleFont)
-                    Spacer()
-                    Text(AppInfo.version)
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                }
+            LabeledContent("Version") {
+                Text(AppInfo.version)
+                    .monospacedDigit()
+                    .textSelection(.enabled)
             }
 
             if let error = model.lastError {
@@ -122,75 +96,57 @@ struct SettingsView: View {
                     .foregroundStyle(warningOrange)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
 
-            sectionTitle("Project")
-
-            SettingCard {
-                LinkRow(icon: "curlybraces.square", name: "Source code", url: AppInfo.repositoryURL)
-                Divider().opacity(0.6)
-                LinkRow(icon: "ladybug.fill", name: "Report an issue", url: AppInfo.issuesURL)
+        Section("Project") {
+            Link(destination: AppInfo.repositoryURL) {
+                Label("Source code", systemImage: "arrow.up.right")
             }
-
-            sectionTitle("Privacy")
-
-            SettingCard {
-                Text(
-                    "MacPad+ keeps your trackpad data on this Mac. It has no analytics, no account, and no network requests."
-                )
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Link(destination: AppInfo.issuesURL) {
+                Label("Report an issue", systemImage: "arrow.up.right")
             }
+        }
+
+        Section("Privacy") {
+            Text(
+                "MacPad+ keeps your trackpad data on this Mac. It has no analytics, no account, and no network requests."
+            )
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     // MARK: Edges
 
+    @ViewBuilder
     private var edges: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            sectionTitle("Trackpad map")
-
-            SettingCard {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
                 TrackpadMapView(
                     edgeWidth: store.settings.edgeWidth,
                     activeArea: store.settings.activeArea,
                     swapSides: store.settings.swapSides
                 )
-                .padding(.bottom, 6)
 
                 HStack(spacing: 14) {
                     HStack(spacing: 5) {
                         RailGlyph(edge: .left, tint: Color(nsColor: .systemYellow))
                         Text(store.settings.swapSides ? "Volume" : "Brightness")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
                     }
                     HStack(spacing: 5) {
-                        RailGlyph(edge: .right, tint: Color(nsColor: .white))
+                        RailGlyph(edge: .right, tint: .primary)
                         Text(store.settings.swapSides ? "Brightness" : "Volume")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
                     }
-                    Spacer()
                 }
-
-                if store.settings.mediaStripEnabled {
-                    Text("Bottom middle: swipe to skip a track, double-tap to play or pause.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
+            .padding(.vertical, 4)
+        }
 
-            sectionTitle("Edge area")
-
-            SettingCard {
+        Section("Edge area") {
+            LabeledContent("Edge width") {
                 HStack(spacing: 10) {
-                    Text("Edge width")
-                        .font(.callout)
-                        .frame(width: 88, alignment: .leading)
-
                     Slider(
                         value: Binding(
                             get: { Double(store.settings.edgeWidth) },
@@ -199,99 +155,58 @@ struct SettingsView: View {
                         in: 0.03...0.15,
                         step: 0.01
                     )
+                    .labelsHidden()
 
                     Text("\(Int((store.settings.edgeWidth * 100).rounded()))%")
-                        .font(.system(.callout, design: .monospaced))
-                        .frame(width: 44, alignment: .trailing)
-                }
-
-                Divider().opacity(0.6)
-
-                HStack(spacing: 10) {
-                    Text("Active area")
-                        .font(.callout)
-                        .frame(width: 88, alignment: .leading)
-
-                    Picker("", selection: $store.settings.activeArea.animation(.easeInOut(duration: 0.14))) {
-                        ForEach(ActiveArea.allCases, id: \.self) { area in
-                            Text(area.displayName).tag(area)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .controlSize(.small)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 36, alignment: .trailing)
                 }
             }
 
-            sectionTitle("Behavior")
-
-            SettingCard {
-                SettingToggleRow(
-                    icon: "arrow.left.arrow.right.square",
-                    name: "Swap sides",
-                    help: "Use the left edge for volume and the right edge for brightness.",
-                    isOn: store.settings.swapSides
-                ) {
-                    store.settings.swapSides.toggle()
-                }
-
-                Divider().opacity(0.6)
-
-                SettingToggleRow(
-                    icon: "keyboard",
-                    name: "Require Fn or Option",
-                    help: "A slide only works while you hold Fn or Option.",
-                    isOn: store.settings.requireModifier
-                ) {
-                    store.settings.requireModifier.toggle()
-                }
-
-                Divider().opacity(0.6)
-
-                SettingToggleRow(
-                    icon: "cursorarrow.rays",
-                    name: "Freeze pointer",
-                    help: "The pointer hides and stays still while you slide.",
-                    isOn: store.settings.cursorFreeze
-                ) {
-                    store.settings.cursorFreeze.toggle()
-                }
-
-                Divider().opacity(0.6)
-
-                SettingToggleRow(
-                    icon: "slider.horizontal.3",
-                    name: "Precise sliding",
-                    help: "Every slide moves in fine steps, so the slide must be longer.",
-                    isOn: store.settings.preciseSliding
-                ) {
-                    store.settings.preciseSliding.toggle()
-                }
-
-                if model.keyboardAvailable {
-                    Divider().opacity(0.6)
-
-                    SettingToggleRow(
-                        icon: "keyboard.fill",
-                        name: "Keyboard backlight",
-                        help: "Slide down from the top edge to brighten the keyboard light.",
-                        isOn: store.settings.keyboardEdgeEnabled
-                    ) {
-                        store.settings.keyboardEdgeEnabled.toggle()
-                    }
-                }
-
-                Divider().opacity(0.6)
-
-                SettingToggleRow(
-                    icon: "forward.fill",
-                    name: "Media strip",
-                    help: "Bottom middle: swipe to skip a track, double-tap to play or pause.",
-                    isOn: store.settings.mediaStripEnabled
-                ) {
-                    store.settings.mediaStripEnabled.toggle()
-                }
+            LabeledContent("Active area") {
+                SegmentPicker(
+                    title: "Active area",
+                    options: ActiveArea.allCases,
+                    selection: $store.settings.activeArea,
+                    label: { $0.displayName }
+                )
             }
+        }
+
+        Section("Behavior") {
+            toggleRow(
+                "Swap sides",
+                detail: "Use the left edge for volume and the right edge for brightness.",
+                isOn: $store.settings.swapSides
+            )
+            toggleRow(
+                "Require Fn or Option",
+                detail: "A slide only works while you hold Fn or Option.",
+                isOn: $store.settings.requireModifier
+            )
+            toggleRow(
+                "Freeze pointer",
+                detail: "The pointer hides and stays still while you slide.",
+                isOn: $store.settings.cursorFreeze
+            )
+            toggleRow(
+                "Precise sliding",
+                detail: "Every slide moves in fine steps, so the slide must be longer.",
+                isOn: $store.settings.preciseSliding
+            )
+            if model.keyboardAvailable {
+                toggleRow(
+                    "Keyboard backlight",
+                    detail: "Pull down from the top edge. The distance from the edge sets the level.",
+                    isOn: $store.settings.keyboardEdgeEnabled
+                )
+            }
+            toggleRow(
+                "Media strip",
+                detail: "Bottom middle: swipe to skip a track (10 s on YouTube), double-tap to play or pause.",
+                isOn: $store.settings.mediaStripEnabled
+            )
         }
     }
 
@@ -320,77 +235,63 @@ struct SettingsView: View {
 
     // MARK: Corners
 
+    @ViewBuilder
     private var corners: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            sectionTitle("Corner actions")
+        Section {
+            VStack(spacing: 8) {
+                CornerTutorialView(
+                    action: store.settings.cornerActions[Corner.topRight.rawValue] ?? .mute
+                )
+                .frame(width: 380, height: 150)
 
-            SettingCard {
-                VStack(spacing: 8) {
-                    CornerTutorialView(
-                        action: store.settings.cornerActions[Corner.topRight.rawValue] ?? .mute
-                    )
-                    .frame(width: 380, height: 150)
+                Text("Double-tap any corner to run its action.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+        }
 
-                    Text("Double-tap any corner to run its action.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity)
-
-                Divider().opacity(0.6)
-
-                ForEach(Corner.allCases, id: \.self) { corner in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 10) {
-                            Text(corner.displayName)
-                                .font(.callout)
-                                .frame(width: 88, alignment: .leading)
-
-                            Picker(corner.displayName, selection: Binding(
-                                get: { store.settings.cornerActions[corner.rawValue] },
-                                set: { store.settings.cornerActions[corner.rawValue] = $0 }
-                            )) {
-                                Label("None", systemImage: "minus.circle")
-                                    .tag(CornerAction?.none)
-                                ForEach(CornerAction.allCases, id: \.self) { action in
-                                    Label(action.displayName, systemImage: action.symbolName)
-                                        .tag(action as CornerAction?)
-                                }
-                            }
-                            .labelsHidden()
-                            .controlSize(.small)
-                        }
-
-                        if let action = store.settings.cornerActions[corner.rawValue],
-                           let note = cornerNote(action) {
-                            HStack(spacing: 8) {
-                                Text(note)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-
-                                if action == .shortcut, corner == shortcutOwner {
-                                    TextField(
-                                        "Shortcut name",
-                                        text: $store.settings.shortcutName,
-                                        prompt: Text("Shortcut name")
-                                    )
-                                    .textFieldStyle(.roundedBorder)
-                                    .controlSize(.small)
-                                    .frame(width: 170)
-                                } else if action == .keyCombo, corner == comboOwner {
-                                    KeyComboRecorder(
-                                        keyCode: $store.settings.keyComboKeyCode,
-                                        modifiers: $store.settings.keyComboModifiers
-                                    )
-                                }
-
-                                Spacer(minLength: 0)
-                            }
+        Section("Corner actions") {
+            ForEach(Corner.allCases, id: \.self) { corner in
+                VStack(alignment: .leading, spacing: 6) {
+                    Picker(corner.displayName, selection: Binding(
+                        get: { store.settings.cornerActions[corner.rawValue] },
+                        set: { store.settings.cornerActions[corner.rawValue] = $0 }
+                    )) {
+                        Label("None", systemImage: "minus.circle")
+                            .tag(CornerAction?.none)
+                        ForEach(CornerAction.allCases, id: \.self) { action in
+                            Label(action.displayName, systemImage: action.symbolName)
+                                .tag(action as CornerAction?)
                         }
                     }
 
-                    if corner != Corner.allCases.last {
-                        Divider().opacity(0.6)
+                    if let action = store.settings.cornerActions[corner.rawValue],
+                       let note = cornerNote(action) {
+                        HStack(spacing: 8) {
+                            Text(note)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+
+                            Spacer(minLength: 0)
+
+                            if action == .shortcut, corner == shortcutOwner {
+                                TextField(
+                                    "Shortcut name",
+                                    text: $store.settings.shortcutName,
+                                    prompt: Text("Shortcut name")
+                                )
+                                .labelsHidden()
+                                .textFieldStyle(.roundedBorder)
+                                .controlSize(.small)
+                                .frame(width: 170)
+                            } else if action == .keyCombo, corner == comboOwner {
+                                KeyComboRecorder(
+                                    keyCode: $store.settings.keyComboKeyCode,
+                                    modifiers: $store.settings.keyComboModifiers
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -399,225 +300,135 @@ struct SettingsView: View {
 
     // MARK: Feedback
 
+    @ViewBuilder
     private var feedback: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            sectionTitle("Haptics")
-
-            SettingCard {
-                HStack(spacing: 10) {
-                    Text("Strength")
-                        .font(.callout)
-                        .frame(width: 88, alignment: .leading)
-
-                    Picker("", selection: $store.settings.haptics.animation(.easeInOut(duration: 0.14))) {
-                        ForEach(HapticStrength.allCases, id: \.self) { strength in
-                            Text(strength.displayName).tag(strength)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .controlSize(.small)
-                }
-
-                Divider().opacity(0.6)
-
-                SettingToggleRow(
-                    icon: "waveform",
-                    name: "Buzz on mute",
-                    detail: "A firmer click when you mute",
-                    isOn: store.settings.muteBuzz
-                ) {
-                    store.settings.muteBuzz.toggle()
-                }
+        Section("Haptics") {
+            LabeledContent("Strength") {
+                SegmentPicker(
+                    title: "Haptic strength",
+                    options: HapticStrength.allCases,
+                    selection: $store.settings.haptics,
+                    label: { $0.displayName }
+                )
             }
+            toggleRow(
+                "Buzz on mute",
+                detail: "A firmer click when you mute.",
+                isOn: $store.settings.muteBuzz
+            )
+        }
 
-            sectionTitle("On-screen display")
-
-            SettingCard {
+        Section("On-screen display") {
+            toggleRow(
+                "Show HUD",
+                detail: "Levels appear at the bottom of the pointer's screen.",
+                isOn: $store.settings.hudEnabled
+            )
+            LabeledContent("Hide after") {
                 HStack(spacing: 10) {
-                    Text("Hide after")
-                        .font(.callout)
-                        .frame(width: 88, alignment: .leading)
-
                     Slider(value: $store.settings.hudDuration, in: 0.4...2.0, step: 0.1)
-                        .disabled(!store.settings.hudEnabled)
-
+                        .labelsHidden()
                     Text("\(String(format: "%.1f", store.settings.hudDuration)) s")
-                        .font(.system(.callout, design: .monospaced))
-                        .frame(width: 44, alignment: .trailing)
-                        .opacity(store.settings.hudEnabled ? 1 : 0.4)
-                }
-                .opacity(store.settings.hudEnabled ? 1 : 0.5)
-
-                Divider().opacity(store.settings.hudEnabled ? 0.6 : 0.2)
-
-                SettingToggleRow(
-                    icon: "menubar.dock.rectangle",
-                    name: "Show HUD",
-                    detail: "Levels appear at the bottom of the pointer's screen",
-                    isOn: store.settings.hudEnabled
-                ) {
-                    store.settings.hudEnabled.toggle()
-                }
-            }
-
-            sectionTitle("Try it")
-
-            SettingCard {
-                HStack(spacing: 10) {
-                    Button {
-                        HapticService.shared.tick(
-                            strength: store.settings.haptics,
-                            atLimit: false
-                        )
-                    } label: {
-                        Label("Test haptics", systemImage: "waveform.path.ecg")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-
-                    Button {
-                        PointerFreezeTester.shared.run()
-                    } label: {
-                        Label("Pointer freeze (3 s)", systemImage: "cursorarrow.rays")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                }
-            }
-        }
-    }
-}
-
-// MARK: Shared pieces
-
-/// One sidebar row. Selection and hover share one background.
-private struct SidebarRow: View {
-    let name: String
-    let icon: String
-    let selected: Bool
-    let namespace: Namespace.ID
-    let action: () -> Void
-
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .medium))
-                    .frame(width: 18)
-                Text(name)
-                    .font(.callout)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background {
-                if selected {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(Color.primary.opacity(0.09))
-                        .matchedGeometryEffect(id: "sidebarSelection", in: namespace)
-                } else if hovering {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(Color.primary.opacity(0.04))
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovering)
-    }
-}
-
-/// A quiet grouped card, matching the menu panel's level card.
-struct SettingCard<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(spacing: 10) {
-            content
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .fill(Theme.surface)
-        )
-    }
-}
-
-/// Labeled toggle row using the menu panel's green switch.
-struct SettingToggleRow: View {
-    let icon: String
-    let name: String
-    var help: String = ""
-    var detail: String = ""
-    let isOn: Bool
-    let action: () -> Void
-
-    var body: some View {
-        HStack(spacing: 10) {
-            IconTile(symbol: icon)
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text(name)
-                        .font(Theme.titleFont)
-                    if !help.isEmpty {
-                        InfoBadge(text: help)
-                    }
-                }
-                if !detail.isEmpty {
-                    Text(detail)
-                        .font(.caption)
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
+                        .frame(width: 36, alignment: .trailing)
                 }
             }
-
-            Spacer()
-
-            MenuSwitch(isOn: isOn, label: name, action: action)
+            .disabled(!store.settings.hudEnabled)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(name)
-        .accessibilityHint(help)
-        .accessibilityValue(isOn ? "On" : "Off")
+
+        Section("Try it") {
+            HStack(spacing: 10) {
+                Button {
+                    HapticService.shared.tick(
+                        strength: store.settings.haptics,
+                        atLimit: false
+                    )
+                } label: {
+                    Label("Test haptics", systemImage: "waveform.path.ecg")
+                        .frame(maxWidth: .infinity)
+                }
+
+                Button {
+                    PointerFreezeTester.shared.run()
+                } label: {
+                    Label("Pointer freeze (3 s)", systemImage: "cursorarrow.rays")
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .buttonStyle(.bordered)
+        }
     }
 }
 
-/// Project link row.
-struct LinkRow: View {
-    let icon: String
-    let name: String
-    let url: URL
+/// The raised fill under the selected segment: white on light, a soft
+/// lift on dark, like the system segmented control.
+private let segmentSelectedFill: Color = Color(nsColor: NSColor(name: nil) { appearance in
+    appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        ? NSColor(white: 1, alpha: 0.20)
+        : NSColor.white
+})
+
+/// A segmented control whose selected option is bold. The system control
+/// marks the selection by fill alone, which reads weakly in dark mode.
+struct SegmentPicker<Value: Hashable>: View {
+    let title: String
+    let options: [Value]
+    @Binding var selection: Value
+    let label: (Value) -> String
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Button {
-            NSWorkspace.shared.open(url)
-        } label: {
-            HStack(spacing: 10) {
-                IconTile(symbol: icon)
-
-                Text(name)
-                    .font(Theme.titleFont)
-                    .foregroundStyle(.tint)
-
-                Spacer()
-
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.tertiary)
+        HStack(spacing: 2) {
+            ForEach(options, id: \.self) { option in
+                segment(option)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+        }
+        .padding(2)
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(Color.primary.opacity(0.07))
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+    }
+
+    private func segment(_ option: Value) -> some View {
+        let selected = option == selection
+        return Button {
+            withAnimation(reduceMotion ? nil : Motion.snap) {
+                selection = option
+            }
+        } label: {
+            // The hidden bold copy reserves the bold width, so the row
+            // doesn't shift when the selection moves.
+            Text(label(option))
+                .fontWeight(.semibold)
+                .hidden()
+                .overlay(
+                    Text(label(option))
+                        .fontWeight(selected ? .semibold : .regular)
+                        .foregroundStyle(selected ? .primary : .secondary)
+                )
+                .font(.system(size: 11))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(segmentSelectedFill)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
+                            )
+                            .shadow(color: .black.opacity(0.10), radius: 1, y: 0.5)
+                    }
+                }
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .hoverHighlight()
-        // No accessibilityElement(children: .ignore) here: it replaces the
-        // Button's element and can drop its button trait and action.
-        .accessibilityLabel(name)
-        .accessibilityHint("Opens in your browser")
+        .accessibilityLabel(label(option))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

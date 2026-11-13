@@ -24,6 +24,28 @@ final class ValueMapperTests: XCTestCase {
         XCTAssertEqual(mapper.quantized(0.55, steps: 16), 0.5625, accuracy: 0.001)
     }
 
+    func testFullPullFromTopEdgeReachesFullBacklight() {
+        let engine = GestureEngine()
+        let zone = EdgeZone()
+        let mapper = ValueMapper()
+        // The slide starts at the inner border of the top edge, the shortest reachable pull.
+        let began = TouchFrame(samples: [TouchSample(id: 1, phase: .began, x: 0.5, y: 1 - zone.width, timestamp: 1)], timestamp: 1)
+        XCTAssertEqual(engine.process(frame: began, fine: false, edges: zone), [.began(.top)])
+        let pulled = TouchFrame(samples: [TouchSample(id: 1, phase: .moved, x: 0.5, y: 0, timestamp: 1.2)], timestamp: 1.2)
+        guard case let .moved(_, delta, _)? = engine.process(frame: pulled, fine: false, edges: zone).first else {
+            return XCTFail("Expected a moved event")
+        }
+
+        let level = mapper.keyboardLevel(delta: delta, edgeWidth: zone.width, warmupDistance: engine.warmupDistance)
+        XCTAssertEqual(level, 1, accuracy: 0.001)
+        XCTAssertEqual(Int((mapper.quantized(level, steps: 16) * 16).rounded()), 16)
+    }
+
+    func testZeroPullIsZeroBacklight() {
+        let mapper = ValueMapper()
+        XCTAssertEqual(mapper.keyboardLevel(delta: 0, edgeWidth: 0.05, warmupDistance: 0.05), 0)
+    }
+
     func testSegment() {
         let mapper = ValueMapper()
         XCTAssertEqual(mapper.segment(0.52), 8)

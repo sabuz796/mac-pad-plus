@@ -21,7 +21,7 @@ struct CornerTutorialView: View {
             let corner = CGPoint(x: proxy.size.width - 22, y: 22)
             ZStack {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color(nsColor: .underPageBackgroundColor))
+                    .fill(Color(nsColor: .controlBackgroundColor))
                     .overlay(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .stroke(Color.primary.opacity(0.10), lineWidth: 1)

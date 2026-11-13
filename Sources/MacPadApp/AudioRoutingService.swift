@@ -61,7 +61,7 @@ final class AudioRoutingService {
         return ok
     }
 
-    /// Undoes a mute that a quit or a crash left behind.
+    /// Undoes a mute that a crash left behind.
     func restoreIfNeeded() {
         guard defaults.bool(forKey: markerKey) else { return }
         // The saved values belong to the mic that was muted, which may no
@@ -96,7 +96,7 @@ final class AudioRoutingService {
         }
     }
 
-    private func clearMarker() {
+    func clearMarker() {
         defaults.removeObject(forKey: markerKey)
         defaults.removeObject(forKey: savedVolumeKey)
         defaults.removeObject(forKey: savedMutedKey)
@@ -286,14 +286,18 @@ final class AudioRoutingService {
         var qualifier = uid as CFString
         var device = AudioDeviceID(0)
         var size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        let result = AudioObjectGetPropertyData(
-            AudioObjectID(kAudioObjectSystemObject),
-            &address,
-            UInt32(MemoryLayout<CFString>.size),
-            &qualifier,
-            &size,
-            &device
-        )
+        // The qualifier is a pointer to the CFString reference, as the
+        // property expects; the explicit pointer makes that intent clear.
+        let result = withUnsafePointer(to: &qualifier) { pointer in
+            AudioObjectGetPropertyData(
+                AudioObjectID(kAudioObjectSystemObject),
+                &address,
+                UInt32(MemoryLayout<CFString>.size),
+                pointer,
+                &size,
+                &device
+            )
+        }
         return result == noErr && device != kAudioObjectUnknown ? device : nil
     }
 

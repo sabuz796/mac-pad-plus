@@ -146,7 +146,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
         hudDuration = try container.decodeIfPresent(Double.self, forKey: .hudDuration) ?? defaults.hudDuration
         muteBuzz = try container.decodeIfPresent(Bool.self, forKey: .muteBuzz) ?? defaults.muteBuzz
         mediaStripEnabled = try container.decodeIfPresent(Bool.self, forKey: .mediaStripEnabled) ?? defaults.mediaStripEnabled
-        cornerActions = try container.decodeIfPresent([String: CornerAction].self, forKey: .cornerActions) ?? defaults.cornerActions
+        // An action this build does not know (from a newer or older build) is
+        // dropped alone, so it cannot reset every other setting.
+        cornerActions = try container.decodeIfPresent([String: String].self, forKey: .cornerActions)?
+            .compactMapValues(CornerAction.init(rawValue:)) ?? defaults.cornerActions
         shortcutName = try container.decodeIfPresent(String.self, forKey: .shortcutName) ?? defaults.shortcutName
         keyComboKeyCode = try container.decodeIfPresent(Int.self, forKey: .keyComboKeyCode) ?? defaults.keyComboKeyCode
         keyComboModifiers = try container.decodeIfPresent(UInt.self, forKey: .keyComboModifiers) ?? defaults.keyComboModifiers

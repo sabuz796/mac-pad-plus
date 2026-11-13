@@ -115,6 +115,46 @@ final class GestureEngineTests: XCTestCase {
         )
     }
 
+    func testPointerMovingIntoEdgeDoesNotStartSlide() {
+        let engine = GestureEngine()
+        XCTAssertEqual(
+            engine.process(frame: frame([(1, .began, 0.5, 0.5, 7.0, 7.5)], at: 1), fine: false, edges: zone),
+            []
+        )
+        XCTAssertEqual(
+            engine.process(frame: frame([(1, .moved, 0.04, 0.45, 7.0, 7.5)], at: 1.10), fine: false, edges: zone),
+            []
+        )
+        XCTAssertEqual(
+            engine.process(frame: frame([(1, .ended, 0.04, 0.45, 7.0, 7.5)], at: 1.20), fine: false, edges: zone),
+            []
+        )
+    }
+
+    func testPointerMovingIntoBottomStripDoesNotSwipe() {
+        let engine = GestureEngine()
+        _ = engine.process(frame: frame([(1, .began, 0.5, 0.3, 7.0, 7.5)], at: 1), fine: false, edges: zone)
+        _ = engine.process(frame: frame([(1, .moved, 0.5, 0.03, 7.0, 7.5)], at: 1.05), fine: false, edges: zone)
+        _ = engine.process(frame: frame([(1, .moved, 0.6, 0.03, 7.0, 7.5)], at: 1.10), fine: false, edges: zone)
+        XCTAssertEqual(
+            engine.process(frame: frame([(1, .ended, 0.6, 0.03, 7.0, 7.5)], at: 1.15), fine: false, edges: zone),
+            []
+        )
+    }
+
+    func testCancelledContactDoesNotRestartSlide() {
+        let engine = GestureEngine()
+        _ = engine.process(frame: frame([(1, .began, 0.02, 0.5, 7.0, 7.5)], at: 1), fine: false, edges: zone)
+        XCTAssertEqual(
+            engine.process(frame: frame([(1, .moved, 0.035, 0.5, 7.0, 7.5)], at: 1.01), fine: false, edges: zone),
+            [.cancelled]
+        )
+        XCTAssertEqual(
+            engine.process(frame: frame([(1, .moved, 0.04, 0.5, 7.0, 7.5)], at: 1.02), fine: false, edges: zone),
+            []
+        )
+    }
+
     func testHorizontalSwipeCancels() {
         let engine = GestureEngine()
         _ = engine.process(frame: frame([(1, .began, 0.02, 0.5, 7.0, 7.5)], at: 1), fine: false, edges: zone)

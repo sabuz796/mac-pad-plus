@@ -13,6 +13,5 @@ final class AppModel: ObservableObject {
     @Published var lastGestureEdge: Edge?
     @Published var keyboardAvailable = false
 
-    var onOpenSettings: (() -> Void)?
     var onRequestPermission: (() -> Void)?
 }

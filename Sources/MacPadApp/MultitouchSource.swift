@@ -75,6 +75,9 @@ final class MultitouchSource {
     private let lock = NSLock()
     private var framework: PrivateFramework?
     private var devices: [MTDeviceRef] = []
+    // The device pointers above are borrowed from this array, which holds
+    // the only retain this app has on them. It lives until stop().
+    private var deviceList: CFArray?
     private var unregister: MTUnregisterContactFrameCallbackFunc?
     private var stopDevice: MTDeviceStopFunc?
     private var onFrame: ((TouchFrame) -> Void)?
@@ -178,6 +181,7 @@ final class MultitouchSource {
         lock.lock()
         self.framework = framework
         self.devices = devices
+        self.deviceList = list
         self.unregister = unregister
         self.stopDevice = stopDevice
         activeIDs = []
@@ -213,6 +217,9 @@ final class MultitouchSource {
 
         lock.lock()
         self.devices = []
+        // Released after unlocking, like every other framework call.
+        let list = deviceList
+        deviceList = nil
         self.unregister = nil
         self.stopDevice = nil
         self.framework = nil
@@ -221,6 +228,7 @@ final class MultitouchSource {
         activeIDs = []
         lastPoints = [:]
         lock.unlock()
+        withExtendedLifetime(list) {}
 
         MultitouchSource.sharedLock.lock()
         MultitouchSource.shared = nil

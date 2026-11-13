@@ -19,6 +19,13 @@ public struct ValueMapper: Sendable {
         return (value * count).rounded() / count
     }
 
+    /// Maps a pull down from the top edge to a backlight level. A slide that
+    /// starts at the inner border of the edge loses the edge width and the
+    /// warm-up distance, so full is set at the longest pull every slide can reach.
+    public func keyboardLevel(delta: Float, edgeWidth: Float, warmupDistance: Float) -> Float {
+        min(max(-delta / (1 - edgeWidth - warmupDistance), 0), 1)
+    }
+
     public func segment(_ value: Float) -> Int {
         min(max(Int((value * Float(segments)).rounded()), 0), segments)
     }

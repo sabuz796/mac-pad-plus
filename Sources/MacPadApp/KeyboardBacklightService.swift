@@ -55,26 +55,6 @@ final class KeyboardBacklightService {
 
     func step(up: Bool) {
         // 21 is illumination up, 22 is illumination down.
-        postKey(up ? 21 : 22)
-    }
-
-    private func postKey(_ key: Int) {
-        for isDown in [true, false] {
-            let data1 = (key << 16) | ((isDown ? 0x0A : 0x0B) << 8)
-            guard let event = NSEvent.otherEvent(
-                with: .systemDefined,
-                location: .zero,
-                modifierFlags: [],
-                timestamp: 0,
-                windowNumber: 0,
-                context: nil,
-                subtype: 8,
-                data1: Int(data1),
-                data2: -1
-            ) else {
-                continue
-            }
-            event.cgEvent?.post(tap: .cghidEventTap)
-        }
+        postSystemKey(up ? 21 : 22)
     }
 }

@@ -11,7 +11,7 @@ Version: 0.1.0. Build: 1.
 ## Done
 
 - SwiftPM package with `MacPadCore` and `MacPadApp` targets.
-- 40 unit tests. All pass.
+- 50 unit tests. All pass.
 - Private `MultitouchSupport` bridge. Uses `MTDeviceCreateList` and selects the device with the largest minimum surface dimension. This picks the real trackpad and ignores the Touch Bar strip. The contact layout is 96 bytes, with `pathIndex`, `state`, and `normalized.position`.
 - `DisplayServices` brightness bridge. Verified by spike, self-test, and a real left-edge slide.
 - CoreAudio volume and mute. Verified by spike, self-test, and a real right-edge slide. Mute self-test passes.
@@ -42,16 +42,16 @@ Version: 0.1.0. Build: 1.
 - Onboarding accessibility: the page indicator speaks "Page X of 5", the animated demo is hidden from VoiceOver, the tutorial is labelled, and the window goes opaque when Reduce Transparency is on.
 - Keyboard backlight: the top edge is an absolute slider. The pull distance from the edge sets the level from 0 to full, so one gesture reaches any value. The slide picks up the level: nothing changes until the finger reaches the current level, then the level follows. Without this, every slide began at 0 and turned the backlight off first. A relative slide was tried first; it could only increase, because a finger moving up leaves the pad. Reading uses CoreBrightness `KeyboardBrightnessClient`; writing posts the system illumination keys, because the private setter is ignored while the backlight is suppressed. The Behavior card shows the toggle only when a backlight is found.
 - Corner actions: a double-tap in any corner runs the action assigned to it. None plus thirteen actions: Mute, Toggle mic, Next output, Play/Pause, Next track, Previous track, Mission Control, Screen saver, Screenshot, Lock screen, Sleep Mac, Shortcut, Key combo. Top-right is Mute by default. The HUD and one haptic tick confirm the action. Sleep Mac runs `pmset sleepnow`, so audio stops with the Mac.
-- Audio routing: `AudioRoutingService` toggles the default input mute through CoreAudio, falling back to input volume. It saves the pre-mute state in UserDefaults and restores it at launch and on terminate, so a crash cannot leave the mic silent. Output cycling keeps only devices that can be the default and skips a candidate that refuses. When the current output is not in that list, every device is a candidate.
+- Audio routing: `AudioRoutingService` toggles the default input mute through CoreAudio, falling back to input volume. It saves the pre-mute state in UserDefaults and restores it at launch, so a crash cannot leave the mic silent. A normal quit drops the saved state and leaves the mic as the user set it. Output cycling keeps only devices that can be the default and skips a candidate that refuses. When the current output is not in that list, every device is a candidate.
 - Mission Control calls `CoreDockSendNotification("com.apple.expose.awake")`. A synthetic Control-Up was tested and did not open it. Screen saver opens `ScreenSaverEngine.app`. The three media actions reuse `MediaService`.
-- Design system: `Theme.swift` holds the surfaces, radii, type and motion tokens. Rows use a 28 pt tinted `IconTile`. The panel leads with two large level panes and a status pill. The sidebar selection slides with a matched geometry. Bars and switch knobs use springs. Reduce Motion disables the sidebar slide.
-- Settings window: sidebar navigation (General, Edges, Corners, Feedback) in a 720 wide window, like System Settings. The Corners page holds the tutorial and four pickers with action notes.
-- Settings: grouped quiet cards in the menu's language. The Behavior card owns the Media strip switch; the panel no longer duplicates it. Green MenuSwitch toggles, segmented pickers for haptics and active area, rail legend on the map, links and privacy notes. Behavior rows are one line each; the info mark carries the explanation.
-- Trackpad map recolored to the menu language: systemYellow left rail, white right rail, `underPageBackgroundColor` pad.
-- Light and dark appearance: green and warning orange are adaptive and keep 4.5:1 contrast as text. The volume rail and level bar stay white to match the icon, so they are low contrast on a light card. The HUD pins `.darkAqua` because its text is white. The menu bar icon is a template image.
+- Design system: `Theme.swift` holds the surfaces, radii, type and motion tokens. The panel leads with a level card: a vertical rail at each edge, filled from the bottom, and the two numbers between them. Rails and switch knobs use springs.
+- Settings window: an `NSTabViewController` with the toolbar style, one pane each for General, Edges, Corners and Feedback. Each pane is a `SettingsView` showing a grouped `Form`, 560 by 560. The window has no minimize button and doesn't resize. The Corners pane holds the tutorial and four pickers with action notes.
+- Settings rows: native mini switches tinted green, each with its help text as a grey line under the name. Active area and haptic strength use `SegmentPicker`, which shows the selected option in bold on a raised fill. The Behavior section owns the Media strip switch; the panel doesn't repeat it.
+- Trackpad map: systemYellow rail for brightness, primary (black or white) rail for volume, `controlBackgroundColor` pad. The corner tutorial uses the same pad.
+- Light and dark appearance: green and warning orange are adaptive and keep 4.5:1 contrast as text. The volume rail is `Color.primary`, so it shows in both. The HUD pins `.darkAqua` because its text is white. The menu bar icon is a template image.
 - Corner tutorial: `CornerTutorialView` loops a double-tap, a corner glow, and the HUD chip. It sits at the top of the Corners page and on onboarding page 4. Reduce Motion freezes it on the last frame.
 - Corner feedback order: the haptic tick and the HUD message fire before the action. Lock and Sleep wait 0.3 s so the message draws; Screenshot does not wait.
-- Hover affordance: sidebar rows, project links, text buttons, and info marks tint on hover. The pointer does not change.
+- Hover affordance: the panel's menu rows and info marks tint on hover. The pointer does not change.
 - Debug shots: `--panel-shot <path>`, `--settings-shot <path> <tab>`, and `--onboarding-shot <path> <page>` render UIs off-screen to PNG with a painted window background. `MACPAD_SHOT_APPEARANCE=light` renders the light appearance; the default is dark. They validate layout only: labels do not draw outside a window.
 - Menu panel v2: the panel is no longer an NSPopover. It is an owned borderless NSPanel that this controller opens, positions (centered under the icon, 4 pt below), fades in, and closes, so the icon click always toggles: click opens, click again closes, outside click closes. Confirmed by the user. The panel chrome (frosted material, rounded 14 corners, hairline border) is drawn in SwiftUI by MenuBarView; the panel window itself is cleared and fitted to the SwiftUI content via fittingSize.
 - Root cause of the original "click again does not close": with an NSPopover, each icon click was seen twice, first by the global outside-click monitor (status bar clicks belong to WindowServer from the monitor's point of view), which closed the panel, and then by the button action, which re-opened it. Fixed by owning the close: the monitor skips the icon rect and the panel is closed only through explicit paths. Traced via `/tmp/macpad-trace.log` (a temporary `Trace.log` helper, since removed).
@@ -82,6 +82,39 @@ Version: 0.1.0. Build: 1.
 - A top-edge slide blocked by Accessibility no longer starts the watchdog, so the HUD is not cut short and the slide does not restart mid-touch.
 - Onboarding corner copy lists the current 13 actions.
 
+## Audit round 3 (whole project, 2026-11-13)
+
+- `MultitouchSource` keeps the device list (`CFArray`) until `stop()`. The device pointers were borrowed from an array released at the end of `start()`, so this app held no retain on them. This may be the cause of the wake crash in `MTDeviceStop` (inference, not verified). The wake restart stays removed until a sleep test runs.
+- The 1.2 s watchdog runs only for level slides (left, right, keyboard top). A bottom swipe never re-armed it, so a hold past 1.2 s reset the engine mid-swipe and hid the HUD.
+- With "Require Fn or Option" on, releasing the key mid-slide now ends the slide. Before, every later frame was dropped, the lift included, and the pointer stayed frozen until the watchdog.
+- VoiceOver can change settings: each toggle row has a default action and the button trait. `MenuSwitch` no longer hides its Button with `.accessibilityElement(children: .ignore)`. Not checked with VoiceOver.
+- A later Accessibility grant re-arms the cursor event tap and the key monitor, unless a freeze is active.
+- The "Launch at login" switch syncs with `SMAppService.mainApp.status` each time Settings opens.
+- Removed dead code: `GestureController.store`, `AppModel.onOpenSettings`, `GestureEngine.Tracked.last`.
+- The Settings tab change honors Reduce Motion. The keyboard help text describes the absolute slide. The mic failure HUD says "Could not toggle mic". Onboarding uses `appleGreen`. README no longer says "quick mute".
+- The UID lookup in `AudioRoutingService` passes an explicit pointer, so the release build has no warnings.
+
+## Audit round 4 (2026-11-13)
+
+- A slide starts only when a finger lands in an edge. Pointer movement that drifted into an edge started a slide or a bottom swipe, and a contact left over from a horizontal cancel started a new slide on the next frame. Corner taps still track moving contacts. Three tests cover it. Side effects: a finger that lands during the 0.8 s typing cooldown must lift and land again. With "Require Fn or Option" on, press the key before the finger lands; a finger already down when the key goes down does not start a slide.
+- The keyboard backlight reaches full. The engine drops the edge width and the 5 percent warm-up from the pull, so the longest pull stopped at step 14 or 15 of 16, and a backlight at 16 never picked up. `ValueMapper.keyboardLevel` scales the pull by the travel every slide can reach. Two tests cover it.
+- Brightness controls the built-in display, found with `CGDisplayIsBuiltin`, not the main display. It falls back to the main display when no built-in one is online. The lookup runs per call, because displays come and go. Not tested with an external display as main.
+- An unknown corner action in `settings.json` is dropped alone. Before, it failed the whole decode, and every setting fell back to the defaults. One test covers it.
+- The bottom swipe skips YouTube only in the front browser.
+- A normal quit keeps the mic as the user left it. The restore at launch still undoes a mute that a crash left behind. On a mic with no mute property, the saved gain is gone after a quit, so the next "Toggle mic" sets the input volume to 0.5.
+- The self-test reads brightness and volume back and fails when they did not change.
+- `postSystemKey` is the one system-key post for media keys and backlight keys. The HUD and haptic limit checks use `mapper.segments`. The keyboard step count stays a separate constant, because it is a hardware step count.
+
+## Design pass (2026-11-13)
+
+- Volume is visible in light mode. It was a fixed white on a light card.
+- The typing guard row is no longer dimmed to 50%. Its text was near 2:1 contrast (estimate).
+- The panel drops the "On" pill (the switch says the same), shows warnings as cards with a title and a bordered "Open System Settings" button, and has a roomier footer: "Settings…" and "Quit MacPad+" as full-width rows with ⌘, and ⌘Q hints. The hints are labels only; the panel handles no keys.
+- Settings moved to a toolbar window with grouped forms (see Settings window). The custom sidebar, `SettingCard`, `SettingToggleRow`, `LinkRow`, `IconTile` and the horizontal `LevelBar` are gone. `MenuSwitch` stays for the panel.
+- Help text sits under each setting, so the (i) popovers are gone from Settings. The panel keeps one.
+- Checked: release build has no warnings, 40 tests pass, and the panel and all four panes render in light and dark. Not checked: the toolbar and window title in the running app (the shots draw pane content only), VoiceOver, and Increase Contrast.
+- Not changed: the onboarding demo still uses orange and blue rails.
+
 ## Roadmap (priority order)
 
 1. Git repository + GitHub import (README, CI badge, first release tag).
@@ -105,6 +138,7 @@ Version: 0.1.0. Build: 1.
 ## Open issues
 - Edge sliders, HUD, haptics, pointer freeze, typing guard, swapped-side icon, outside-click dismissal, and the menu bar panel are confirmed on this Mac.
 - The `MTContact` layout is 96 bytes. `pathIndex`, `state`, and `normalized.position` are used. `zTotal` is passed as pressure, but palm rejection still relies on one-finger detection and the typing cooldown.
+- Bottom swipe on YouTube: browsers ignore the MediaRemote skip commands. A probe (2026-11-13) sent commands 12, 13, 14, 15, 17 and 18, with and without `kMRMediaRemoteOptionSkipInterval` = 10. Each was accepted, and the video didn't move in Firefox or Safari. The probe couldn't read the playhead either (`MRMediaRemoteGetNowPlayingInfo` returned nothing). So `BrowserSkipService` sends YouTube's own seek key, L (+10 s) or J (−10 s), with `CGEvent.postToPid` to the browser only. It acts only when a listed browser is the front app. `YouTubeTarget` (core, tested) accepts a focused window title containing "- YouTube", but not YouTube Music, and blocks the key when a text field has focus. Browsers checked: Firefox, Safari, Chrome, Brave. A browser missing from that list gets nothing. A browser in the background never takes the key, so a YouTube tab behind the music app cannot steal the swipe. With no match, or with Accessibility off, the swipe changes track. Tested by the user: Firefox, Safari and Brave skip 10 s both ways. Chrome is untested. Unknown: whether Chrome reports a focused text field without its full accessibility tree. A probe run from Terminal was inconclusive: Terminal had no Accessibility, so the keys were likely dropped.
 - Haptics work while MacPad+ is front. The background test was inconclusive. If background haptics fail, the app needs a private actuator fallback.
 - Quick mute and media strip are user-tested with a real player. The player name was not recorded. The HUD confirms the gesture, not that the player acted.
 - Single tap does nothing for play/pause and mute. Double-tap works. The 80 ms minimum gap stops duplicate contact frames from counting as a double-tap.
@@ -122,7 +156,8 @@ Version: 0.1.0. Build: 1.
 - Screenshot posts Command-Shift-4, so the system draws its own selection UI. The app needs Accessibility for the key event and no Screen Recording grant. Spawning `screencapture` was tried first and produced no UI.
 - The bottom corners take the outer 8% of the bottom edge, so the media strip is shorter at each end.
 - Force-killing MacPadPlus while its panel or popup menu was open wedged the menu bar input system-wide once; every status icon stopped responding until a restart. Rule: check for open windows first, and prefer a graceful quit. The user approved SIGTERM for rebuilds when no panel or window is open.
-- The settings sidebar has no arrow-key navigation. Tab and Space work.
+- `SegmentPicker` options are plain buttons, so they take keyboard focus only with Keyboard navigation turned on in System Settings. The system segmented control has the same limit.
+- The level card always puts brightness on the left. With Swap sides on, the card doesn't match the trackpad. The onboarding test page has the same gap.
 - The haptic actuator is untested by feel. A background tick may be weak or silent.
 - External display brightness is paused. BetterDisplay changes both Dells, so the hardware allows it. From this app: `DisplayServicesCanChangeBrightness` is false for both displays; the one external `DCPAVServiceProxy` returns no EDID and answers I2C with `0xE0114000`; `DCPAVDeviceProxy` and `DCPAVControllerProxy` crash when handed to `IOAVServiceCreateWithService`. One Dell runs on DisplayLink and needs a different command. Revisit with a reference implementation.
 - The keyboard backlight edge is wired but not user-tested. Pick-up gives no feedback until the finger reaches the current level: no HUD and no ticks. The pick-up, quit-release, and flush fixes live in the app target, which has no test target, so they are verified by build and by reading only.
@@ -145,8 +180,11 @@ Version: 0.1.0. Build: 1.
 - Cursor freeze uses an event tap plus a warp/hide timer. The timer is the permission-independent fallback.
 - Keyboard backlight reads with a private framework but writes with system key events. The private setter was measured as a no-op on this Mac.
 - Corner actions are data, not code: `[String: CornerAction]` in `settings.json`, keyed by `Corner.rawValue`. The gesture engine reports a corner double-tap for all four corners, and the controller looks up the action. A new action is one enum case and one symbol.
-- Settings use a sidebar, 720 wide. It matches current macOS and keeps four sections without crowding.
+- Settings use a toolbar with panes, not a sidebar. Apple's settings guidance asks for a fixed toolbar that marks the active pane and a title that names it.
+- Green means "on" only: switches, the onboarding check, the corner tutorial glow. Links, sliders and buttons use the system accent. Before, green also marked links and the selected segment.
 - Feedback comes before the action. Lock and Sleep would swallow a HUD drawn afterwards.
+- The YouTube skip considers only the front app. A background browser with a YouTube tab took the swipe from the music app.
+- A normal quit keeps the mic state. Restoring on quit unmuted a mic the user wanted muted. The launch restore stays for crashes.
 - Do not restart the Multitouch source on wake. `MTDeviceStop` traps inside the private framework during wake; leaving the source running is safer. Relaunch is the fallback if edges stop after sleep.
 
 ## Test log
@@ -172,7 +210,7 @@ Version: 0.1.0. Build: 1.
 - Typing guard clock fix (2026-11-13): the old build failed the hold-Space test. With Accessibility on, holding Space in Notes and sliding the left edge still changed brightness, so the guard never fired. The earlier 10-second test had passed only because of the slide gate. With the new build installed (key times moved onto the touch-frame clock), the same test leaves brightness unchanged. A slide 2 s after releasing Space changes brightness again. This supports the clock mismatch as the cause.
 - Corner actions: build and 26 unit tests pass, including a double-tap in all four corners and settings migration. Not tested on hardware.
 - Lock corner: confirmed working after the Accessibility re-grant.
-- Settings: sidebar pages rendered in light and dark, including Corners, the Behavior rows, and the tutorial's final frame. Hover and tooltips are not covered.
+- Settings: all four panes rendered in light and dark after the design pass. The toolbar, hover, and tooltips are not covered.
 - Actions: build and 29 tests pass. Ten corner actions were added this session; only Lock screen and Screenshot are confirmed on hardware. Mute mic, Next output, Mission Control, Screen saver, and the media actions are not run end to end. Shortcut, key-combo watching, and the recorder are not run end to end.
 - Actuator probe: `MTDeviceGetDeviceID` takes a device and an out pointer; it returned 144115188075855915 for the trackpad. `MTActuatorCreateFromDeviceID`, `Open` (0), `IsOpen` (true), and `Actuate` (0) all succeeded.
 - External display probe: one `DCPAVServiceProxy` reported Location External for two Dells, and the DDC write and read returned non-IOReturn codes. DDC is not implemented.
@@ -184,3 +222,4 @@ Version: 0.1.0. Build: 1.
 - Audit round 2: 40 unit tests pass; release build passes. The two bottom-strip tests failed before their fix and pass after. The 2026-11-13 wake crash report led to removing the wake restart.
 - Clean install (2026-11-13): removed the app, `Application Support/MacPadPlus`, the preferences plist, and CrashReporter metadata. Reset Accessibility with `tccutil`. Unregistered the login item; macOS keeps it as a disabled record. Installed the final build. The app runs as `type="UIElement"` and onboarding is the only onscreen window.
 - Onboarding button fix (2026-11-13): the live system button drew its label above the capsule; the off-screen page 0 and permission page render correctly with the custom button. The installed bundle is updated. The running process is the old build; quit and reopen to load the fix. No screen capture, so live confirmation is pending.
+- Audit round 4 (2026-11-13): 50 unit tests pass; release build passes with only the existing x86_64 deprecation warning. Red-green confirmed: the three edge-entry tests, the full-pull backlight test, and the unknown-action settings test failed before their fixes and pass after. `--self-test` prints brightness ok and volume ok with the new read-back check. Not tested: an external display as main, the YouTube front-app rule, and mic state after quit.

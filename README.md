@@ -2,16 +2,16 @@
 
 MacPad+ turns the edges of a Mac trackpad into brightness and volume controls. It is a menu bar app written in Swift. It is open source under the MIT license.
 
-Status: working prototype. Edge sliders, the HUD, haptics, pointer freeze, the typing guard, the swapped-side icon, outside-click dismissal, quick mute, media strip, and the menu bar panel work on this Mac.
+Status: working prototype. Edge sliders, the HUD, haptics, pointer freeze, the typing guard, the swapped-side icon, outside-click dismissal, corner actions, the media strip, and the menu bar panel work on this Mac.
 
 ## What it does
 
-- Slide the left edge up or down to change display brightness.
+- Slide the left edge up or down to change the brightness of the built-in display. This works even when an external display is the main one.
 - Slide the right edge up or down to change volume.
 - Pull down from the top edge to set the keyboard backlight. The distance from the edge is the level: 0 at the edge, full at the bottom. The level does not change until your finger reaches the current level, so a slide never drops it to 0 first.
 - Double-tap a corner to run the action you assign to it. Nine are built in: Mute, Toggle mic, Next output, Play/Pause, Next track, Previous track, Mission Control, Screen saver, and Screenshot. You can also assign Lock screen, Sleep Mac, Shortcut, or Key combo. Top-right mutes by default.
 - Watch a short animation of the corner double-tap in Settings and in onboarding.
-- Swipe the bottom middle to skip tracks. Double-tap it to play or pause.
+- Swipe the bottom middle to skip tracks. On YouTube in Firefox, Safari, Chrome or Brave, the swipe skips 10 seconds instead when the browser is in front. Double-tap it to play or pause.
 - See a HUD message for Next, Previous, Play/Pause, Muted, and Unmuted.
 - Hold Shift-Option for fine steps.
 - See a native-style HUD on the screen with the pointer.
@@ -62,7 +62,7 @@ swift test --disable-sandbox
 
 `--disable-sandbox` is needed in this session because the outer sandbox blocks SwiftPM's own manifest sandbox. On a normal machine, `swift test` should work.
 
-The package has 40 unit tests for the gesture state machine, edge zones, value mapping, and settings.
+The package has 50 unit tests for the gesture state machine, edge zones, value mapping, and settings.
 
 There is also a runtime self-test:
 
@@ -70,7 +70,7 @@ There is also a runtime self-test:
 .build/MacPadPlus.app/Contents/MacOS/MacPadPlus --self-test
 ```
 
-It checks brightness, volume, haptics, and that the trackpad source starts. It restores brightness and volume after the check.
+It checks brightness, volume, haptics, and that the trackpad source starts. It changes brightness and volume, reads them back, and prints "failed" and exits non-zero if they did not change. It restores brightness and volume after the check.
 
 ## Permissions
 
@@ -106,11 +106,11 @@ The hot path is event driven. It reads a contact frame, updates a small state ma
 - Per-app profiles are not implemented.
 - The keyboard backlight edge reads its level through a private framework and writes by posting the system brightness keys.
 - Lock screen, Key combo, Screenshot, and the keyboard backlight need Accessibility. Without it they show "Enable Accessibility" and nothing runs.
-- Toggle mic uses CoreAudio. It restores the old mute or volume state at launch and on quit, so a crash cannot leave the microphone silent. If the input device has no mute property, it sets the input volume to zero instead. It restores the mic that it muted, even after the default input changes.
+- Toggle mic uses CoreAudio. A normal quit leaves the mic as you set it. After a crash, the next launch restores the old mute or volume state, so a crash cannot leave the microphone silent. If the input device has no mute property, it sets the input volume to zero instead. It restores the mic that it muted, even after the default input changes.
 - Next output cycles the default output device. Virtual and aggregate devices are included.
 - A Shortcut action needs the Shortcuts app. A Key combo action and the Screenshot action need Accessibility. The key combo needs at least one modifier and rejects Command-Q and Command-W.
 - External display brightness is not implemented.
-- Quick mute and media strip are tested with a real player. The HUD shows that the command was sent. Some players may ignore next or previous.
+- Corner mute and the media strip are tested with a real player. The HUD shows that the command was sent. Some players may ignore next or previous.
 - Magic Trackpad haptics are not tested.
 - Haptics work while MacPad+ is front. Background haptics were not clearly verified.
 - Cursor freeze has a 1.2 second watchdog. If the app misses the end of a slide, it releases the pointer and shows it again.

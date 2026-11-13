@@ -16,17 +16,21 @@ enum SelfTest {
             return 1
         }
 
+        // Each test value is 0.05 from the original, so a read-back can tell
+        // a real change from a set call that did nothing.
         let originalBrightness = brightness.current()
-        brightness.set(min(max(originalBrightness + 0.05, 0.05), 0.95))
+        brightness.set(originalBrightness < 0.95 ? originalBrightness + 0.05 : originalBrightness - 0.05)
         Thread.sleep(forTimeInterval: 0.2)
+        let brightnessChanged = abs(brightness.current() - originalBrightness) > 0.01
         brightness.set(originalBrightness)
-        print("brightness: ok")
+        print("brightness: \(brightnessChanged ? "ok" : "failed")")
 
         let originalVolume = volume.current()
-        volume.set(min(max(originalVolume - 0.05, 0.05), 0.95))
+        volume.set(originalVolume > 0.05 ? originalVolume - 0.05 : originalVolume + 0.05)
         Thread.sleep(forTimeInterval: 0.2)
+        let volumeChanged = abs(volume.current() - originalVolume) > 0.01
         volume.set(originalVolume)
-        print("volume: ok")
+        print("volume: \(volumeChanged ? "ok" : "failed")")
 
         let wasMuted = volume.isMuted()
         volume.toggleMute()
@@ -47,7 +51,7 @@ enum SelfTest {
         Thread.sleep(forTimeInterval: 0.5)
         source.stop()
 
-        return started ? 0 : 1
+        return started && brightnessChanged && volumeChanged ? 0 : 1
     }
 
     /*
@@ -66,7 +70,7 @@ enum SelfTest {
             initialTab: tab
         )
         let hosting = NSHostingController(rootView: view)
-        let container = NSView(frame: NSRect(origin: .zero, size: NSSize(width: 720, height: 520)))
+        let container = NSView(frame: NSRect(origin: .zero, size: SettingsView.paneSize))
         let appearance = shotAppearance()
         container.appearance = appearance
         container.wantsLayer = true

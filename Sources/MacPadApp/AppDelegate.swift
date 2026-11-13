@@ -39,6 +39,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
+        // The event tap and the key monitor need Accessibility. A grant after
+        // launch would otherwise wait for a relaunch to take effect.
+        permission.$granted
+            .dropFirst()
+            .removeDuplicates()
+            .filter { $0 }
+            .sink { [weak self] _ in
+                // Switching to the tap mid-freeze would skip re-associating
+                // the mouse on release; the grant happens in System Settings,
+                // so waiting for the next launch in that case costs nothing.
+                if !CursorFreeze.shared.isFrozen {
+                    CursorFreeze.shared.start()
+                }
+                self?.typingMonitor?.stop()
+                self?.typingMonitor?.start()
+            }
+            .store(in: &cancellables)
+
         store.$settings
             .dropFirst()
             .sink { [weak self] value in
@@ -53,15 +71,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
-        model.onOpenSettings = { [weak self] in
-            self?.showSettings()
-        }
         model.onRequestPermission = { [weak self] in
             self?.model.permissionRequested = true
             self?.permission.request()
         }
 
-        // A quit or a crash can leave the microphone muted.
+        // A crash can leave the microphone muted.
         AudioRoutingService.shared.restoreIfNeeded()
 
         typingMonitor = TypingMonitor()
@@ -95,7 +110,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         // The 250 ms save debounce never fires during a quick quit.
         store.flush()
-        AudioRoutingService.shared.restoreIfNeeded()
+        // A muted mic stays muted after quit: the person chose it.
+        AudioRoutingService.shared.clearMarker()
         controller?.stop()
         typingMonitor?.stop()
         permission.stop()
@@ -107,6 +123,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showSettings() {
+        // The login item can change in System Settings while the app runs.
+        let loginEnabled = SMAppService.mainApp.status == .enabled
+        if store.settings.launchAtLogin != loginEnabled {
+            store.settings.launchAtLogin = loginEnabled
+        }
         if settingsWindow == nil {
             let window = SettingsWindow(
                 store: store,

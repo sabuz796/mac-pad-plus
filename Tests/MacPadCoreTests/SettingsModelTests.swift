@@ -41,6 +41,13 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(decoded.cornerActions, original.cornerActions)
     }
 
+    func testUnknownCornerActionKeepsOtherSettings() throws {
+        let json = #"{"cornerActions":{"topLeft":"lock","bottomRight":"removedAction"},"hudEnabled":false}"#
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.cornerActions, ["topLeft": .lock])
+        XCTAssertFalse(decoded.hudEnabled)
+    }
+
     func testEveryCornerActionRoundTripsThroughJSON() throws {
         let data = try JSONEncoder().encode(CornerAction.allCases)
         let decoded = try JSONDecoder().decode([CornerAction].self, from: data)
