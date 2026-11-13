@@ -132,7 +132,7 @@ Version: 0.1.0. Build: 1.
 ## Maintenance
 
 1. Rebuild with `./Scripts/build.sh --install`. Accessibility stays granted.
-2. Replace the placeholder repository URL in `AppInfo.swift` before publishing.
+2. The Settings links (Source code, Report an issue) open `github.com/sabuz796/mac-pad-plus`. They work only while that repository is public, and the issues link needs Issues turned on.
 3. Add screenshots or a short recording. Screen capture is blocked in this session.
 
 ## Open issues

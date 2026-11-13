@@ -5,7 +5,7 @@ enum AppInfo {
         forInfoDictionaryKey: "CFBundleShortVersionString"
     ) as? String ?? "0.1.0"
 
-    static let repositoryURL = URL(string: "https://github.com/macpad-plus/macpad-plus")!
+    static let repositoryURL = URL(string: "https://github.com/sabuz796/mac-pad-plus")!
     static let releasesURL = repositoryURL.appendingPathComponent("releases")
     static let issuesURL = repositoryURL.appendingPathComponent("issues")
 }

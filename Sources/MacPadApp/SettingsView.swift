@@ -100,10 +100,10 @@ struct SettingsView: View {
 
         Section("Project") {
             Link(destination: AppInfo.repositoryURL) {
-                Label("Source code", systemImage: "arrow.up.right")
+                Label("Source code", systemImage: "chevron.left.forwardslash.chevron.right")
             }
             Link(destination: AppInfo.issuesURL) {
-                Label("Report an issue", systemImage: "arrow.up.right")
+                Label("Report an issue", systemImage: "ladybug")
             }
         }
 

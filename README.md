@@ -144,7 +144,6 @@ The hot path is event driven. It reads a contact frame, updates a small state ma
 - Lock screen sends Control-Command-Q, so it needs Accessibility.
 - Sleep Mac calls `pmset sleepnow`. The whole Mac sleeps, so audio stops and the corner does not respond until you wake it.
 - The bottom corners use the outer 8% of the bottom edge, so the media strip is a little shorter on each side.
-- The repository URL in `AppInfo.swift` is a placeholder. Change it before publishing.
 
 ## License
 
