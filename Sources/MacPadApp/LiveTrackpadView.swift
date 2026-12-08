@@ -157,6 +157,8 @@ struct LiveTrackpadView: View {
             }
         }
         .frame(maxWidth: .infinity)
+        // The number of the slid edge lifts with its rail, so eye and finger agree.
+        .scaleEffect(isLive(brightness: isBrightness) ? 1.08 : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isBrightness ? "Brightness" : "Volume")
         .accessibilityValue("\(percent) percent")
@@ -186,6 +188,12 @@ struct LiveTrackpadView: View {
             .strokeBorder(Color.accentColor, lineWidth: 2)
             .padding(-3)
             .opacity(on ? 1 : 0)
+    }
+
+    /// Whether the side edge that drives this level was just slid.
+    private func isLive(brightness: Bool) -> Bool {
+        guard let liveEdge, liveEdge == .left || liveEdge == .right else { return false }
+        return ((liveEdge == .left) != settings.swapSides) == brightness
     }
 
     private func isSelected(_ part: PadPart) -> Bool {
