@@ -11,3 +11,9 @@ xcuserdata/
 .claude/
 skills-lock.json
 .archify/
+# Release output and signing secrets never go in git.
+release/
+*.p12
+*.cer
+*.pem
+*private*key*

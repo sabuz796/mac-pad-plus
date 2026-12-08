@@ -9,6 +9,10 @@ let package = Package(
     products: [
         .executable(name: "MacPadPlus", targets: ["MacPadApp"])
     ],
+    dependencies: [
+        // Updates. MIT license. Signs updates with our own key, so no Developer ID.
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.0.0")
+    ],
     targets: [
         .target(
             name: "MacPadCore",
@@ -16,7 +20,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "MacPadApp",
-            dependencies: ["MacPadCore"],
+            dependencies: ["MacPadCore", .product(name: "Sparkle", package: "Sparkle")],
             path: "Sources/MacPadApp"
         ),
         .testTarget(

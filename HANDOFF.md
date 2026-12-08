@@ -21,6 +21,7 @@
 - All 13 corner actions fired from real double-taps on 2026-12-04.
 
 ## Next
+- Updates (Sparkle 2.10.1): owner runs `generate_keys` and puts the public key in Info.plist as `SUPublicEDKey`; until then the updater stays off. Not yet tested end to end: release 0.1.1 with `Scripts/release.sh`, then check that 0.1.0 finds and installs it and keeps Accessibility.
 1. Hand test on a real trackpad, then merge or push (ask first):
    - 10 slow and fast slides per side edge; lift mid-slide, add a second finger, slide off the pad. The pointer returns every time.
    - HUD at Bottom, then Beside the edge (left, right, top; Swap sides on; an external display).
@@ -50,7 +51,7 @@
 
 ## Decisions + why
 - Private frameworks allowed: public APIs cannot see finger position at the trackpad edge. Direct distribution only; no Mac App Store.
-- No third-party packages. Private C functions are called with `dlopen` and `dlsym`.
+- One third-party package: Sparkle (MIT), for updates, signed with our own EdDSA key because there is no Developer ID. Private C functions are called with `dlopen` and `dlsym`.
 - SwiftPM, not an Xcode project. `Scripts/build.sh` assembles and signs the bundle.
 - Minimum macOS 13.0.
 - `MTDeviceCreateList` with the largest minimum surface dimension: `MTDeviceCreateDefault` returned the Touch Bar.

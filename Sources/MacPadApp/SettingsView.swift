@@ -7,6 +7,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var model: AppModel
+    @ObservedObject private var updater = Updater.shared
 
     let onLaunchAtLoginChange: (Bool) -> Void
     /// The pane this view shows: 0 General, 1 Trackpad, 2 Feedback.
@@ -127,6 +128,34 @@ struct SettingsView: View {
             }
         }
 
+        Section("Updates") {
+            toggleRow(
+                "Check for updates automatically",
+                detail: "MacPad+ asks GitHub for a newer version. It sends nothing about you or this Mac.",
+                isOn: $updater.checksAutomatically
+            )
+
+            LabeledContent("Check every") {
+                SegmentPicker(
+                    title: "Check every",
+                    options: UpdateInterval.allCases,
+                    selection: $updater.interval,
+                    label: { $0.displayName }
+                )
+            }
+            .disabled(!updater.checksAutomatically)
+
+            toggleRow(
+                "Install updates automatically",
+                detail: "Downloads a new version in the background and installs it when MacPad+ quits.",
+                isOn: $updater.installsAutomatically
+            )
+            .disabled(!updater.checksAutomatically)
+
+            Button("Check for Updates Now") { updater.checkNow() }
+                .disabled(!updater.isAvailable)
+        }
+
         Section("Project") {
             Link(destination: AppInfo.repositoryURL) {
                 Label("Source code", systemImage: "chevron.left.forwardslash.chevron.right")
@@ -138,7 +167,7 @@ struct SettingsView: View {
 
         Section("Privacy") {
             Text(
-                "MacPad+ keeps your trackpad data on this Mac. It has no analytics, no account, and no network requests."
+                "MacPad+ keeps your trackpad data on this Mac. It has no analytics and no account. Its only network request is the update check, which you can turn off."
             )
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)

@@ -1,0 +1,47 @@
+import Foundation
+import MacPadCore
+import Sparkle
+
+/// Sparkle behind the Updates settings. Sparkle keeps these choices in the
+/// app's defaults itself, so they are not in settings.json.
+@MainActor
+final class Updater: ObservableObject {
+    static let shared = Updater()
+
+    private let controller = SPUStandardUpdaterController(
+        startingUpdater: false,
+        updaterDelegate: nil,
+        userDriverDelegate: nil
+    )
+    private var updater: SPUUpdater { controller.updater }
+
+    /// Only the bundle that build.sh makes has the feed and the public key.
+    /// `swift run` has neither, and Sparkle would show an error at start.
+    let isAvailable = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") != nil
+
+    @Published var checksAutomatically: Bool {
+        didSet { updater.automaticallyChecksForUpdates = checksAutomatically }
+    }
+    @Published var interval: UpdateInterval {
+        didSet { updater.updateCheckInterval = interval.seconds }
+    }
+    @Published var installsAutomatically: Bool {
+        didSet { updater.automaticallyDownloadsUpdates = installsAutomatically }
+    }
+
+    private init() {
+        let updater = controller.updater
+        checksAutomatically = updater.automaticallyChecksForUpdates
+        interval = UpdateInterval(seconds: updater.updateCheckInterval)
+        installsAutomatically = updater.automaticallyDownloadsUpdates
+    }
+
+    func start() {
+        guard isAvailable else { return }
+        controller.startUpdater()
+    }
+
+    func checkNow() {
+        controller.checkForUpdates(nil)
+    }
+}

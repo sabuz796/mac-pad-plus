@@ -35,6 +35,10 @@ fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/MacPadPlus"
+# Sparkle (updates) ships as a framework next to the binary.
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$BIN_DIR/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/MacPadPlus"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 
 if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
@@ -51,18 +55,26 @@ if [ -z "$IDENTITY" ] && security find-identity -p codesigning | grep -q "\"$DEV
     IDENTITY="$DEV_IDENTITY"
 fi
 
-case "$IDENTITY" in
-    "Developer ID Application"*)
-        codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP"
-        ;;
-    "")
-        echo "warning: ad-hoc signed. Accessibility must be granted again after each build. See README." >&2
-        codesign --force --sign - "$APP"
-        ;;
-    *)
-        codesign --force --sign "$IDENTITY" "$APP"
-        ;;
-esac
+sign() {
+    case "$IDENTITY" in
+        "Developer ID Application"*) codesign --force --options runtime --timestamp --sign "$IDENTITY" "$@" ;;
+        "") codesign --force --sign - "$@" ;;
+        *) codesign --force --sign "$IDENTITY" "$@" ;;
+    esac
+}
+
+if [ -z "$IDENTITY" ]; then
+    echo "warning: ad-hoc signed. Accessibility must be granted again after each build. See README." >&2
+fi
+
+# Inside out: Sparkle's helpers, then the framework, then the app.
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+sign "$SPARKLE/XPCServices/Installer.xpc"
+sign --preserve-metadata=entitlements "$SPARKLE/XPCServices/Downloader.xpc"
+sign "$SPARKLE/Autoupdate"
+sign "$SPARKLE/Updater.app"
+sign "$APP/Contents/Frameworks/Sparkle.framework"
+sign "$APP"
 
 echo "Built $APP (signed with: ${IDENTITY:-ad hoc})"
 

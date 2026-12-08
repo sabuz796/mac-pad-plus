@@ -21,6 +21,7 @@ Status: working prototype. Edge sliders, the HUD, haptics, pointer freeze, the t
 - Keep the pointer still while you slide. It hides during the slide and returns when you lift.
 - Click outside the menu panel to close it.
 - Keep normal scrolling and clicks. Only a one-finger slide that starts at the edge counts.
+- Get updates. MacPad+ checks GitHub every 1, 7 or 30 days (7 by default) and can install updates by itself. Change this under Updates on the General page in Settings.
 
 The app lives in the menu bar. It has no Dock icon, including while Settings or onboarding is open.
 
@@ -76,6 +77,27 @@ The first run opens a setup window. It explains the Accessibility permission, th
 
 The Feedback settings page has a Test button next to Strength. It fires one tick with the current strength.
 
+## Release an update
+
+Updates use [Sparkle](https://sparkle-project.org) (MIT license). Each update is signed with your own private key, so no Apple Developer ID is needed.
+
+One time only:
+
+1. Create the MacPad Dev certificate (see "Keep Accessibility across rebuilds"). Releases must use it: an ad-hoc app gets a new identity each time, and every user would lose the Accessibility grant on each update.
+2. Make the update key. It stays in your login Keychain; only the public key goes in the app.
+
+   ```sh
+   .build/artifacts/sparkle/Sparkle/bin/generate_keys
+   ```
+
+   Put the printed public key in `Resources/Info.plist` as `SUPublicEDKey`. Back up the private key with `generate_keys -x <file>` and keep that file in a password manager, never in the repo. If you lose the key, users must download the next version by hand.
+
+Each release:
+
+1. Raise `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/Info.plist`. Sparkle compares `CFBundleVersion`.
+2. Run `./Scripts/release.sh`. It builds, zips, signs the zip and writes `appcast.xml` into `release/v<version>/`. It stops if the app is ad-hoc signed or holds your home folder path.
+3. Create a GitHub release tagged `v<version>` and upload both files. The app reads the feed from the latest release, so mark it as the latest and not as a pre-release.
+
 ## Test
 
 ```sh
@@ -108,7 +130,7 @@ Screenshot opens the system selection UI. The app does not keep the image.
 
 Pointer freeze has a timer fallback and works without Accessibility.
 
-The app reads one key combo, and only when you record it for a Key combo action. It does not look at your screen, except while a Screenshot corner action runs. It has no analytics and makes no network requests.
+The app reads one key combo, and only when you record it for a Key combo action. It does not look at your screen, except while a Screenshot corner action runs. It has no analytics. Its only network request is the update check to GitHub, which sends no data about you or your Mac. You can turn it off in Settings.
 
 ## Architecture
 

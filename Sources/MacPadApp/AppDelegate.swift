@@ -34,6 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.lastError = controller.lastError
         watchTrackpads()
 
+        Updater.shared.start()
+
         permission.start()
         model.permissionGranted = permission.granted
         permission.$granted
