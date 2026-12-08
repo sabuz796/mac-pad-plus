@@ -21,7 +21,7 @@ Status: working prototype. Edge sliders, the HUD, haptics, pointer freeze, the t
 - Keep the pointer still while you slide. It hides during the slide and returns when you lift.
 - Click outside the menu panel to close it.
 - Keep normal scrolling and clicks. Only a one-finger slide that starts at the edge counts.
-- Get updates. MacPad+ checks GitHub every 1, 7 or 30 days (7 by default) and can install updates by itself. Change this under Updates on the General page in Settings.
+- Get updates. MacPad+ checks GitHub every 1, 7 or 30 days (7 by default) and installs updates by itself (you can turn this off). Change this under Updates on the General page in Settings.
 
 The app lives in the menu bar. It has no Dock icon, including while Settings or onboarding is open.
 

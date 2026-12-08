@@ -32,6 +32,8 @@
     <string>MIT License. Copyright 2026.</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
+    <key>SUAutomaticallyUpdate</key>
+    <true/>
     <key>SUEnableAutomaticChecks</key>
     <true/>
     <key>SUFeedURL</key>

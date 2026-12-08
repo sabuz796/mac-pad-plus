@@ -10,7 +10,7 @@ All notable changes to MacPad+ are listed here.
 - The panel shows "Muted" when the Mac is muted.
 - The Trackpad page in Settings starts with a Gestures list: left and right edge, top middle (keyboard light) and bottom middle (media), with what each does and the switches for the top and bottom ones.
 - The trackpad map labels the top bar "Keyboard" and the bottom bar "Media". A bar that is off stays on the map, dimmed, with "Off".
-- MacPad+ can update itself. It checks GitHub every 1, 7 or 30 days (7 by default), and can download and install updates by itself. See Updates on the General page in Settings.
+- MacPad+ can update itself. It checks GitHub every 1, 7 or 30 days (7 by default), and downloads and installs updates by itself (you can turn this off). See Updates on the General page in Settings.
 - Onboarding names all four gestures. "Try it now" also checks the keyboard light and the media strip.
 
 ### Changed
