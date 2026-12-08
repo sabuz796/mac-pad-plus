@@ -2,20 +2,21 @@ import Foundation
 import MacPadCore
 import SwiftUI
 
-/// One settings pane as a grouped form. `SettingsWindow` shows the four
+/// One settings pane as a grouped form. `SettingsWindow` shows the three
 /// panes in a toolbar, as Mac settings windows do.
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var model: AppModel
 
     let onLaunchAtLoginChange: (Bool) -> Void
-    /// The pane this view shows: 0 General, 1 Edges, 2 Corners, 3 Feedback.
+    /// The pane this view shows: 0 General, 1 Trackpad, 2 Feedback.
     private let tab: Int
+    /// The edge or corner the Trackpad pane edits.
+    @State private var selection: PadPart? = .edge(.left)
 
     static let sections: [(name: String, icon: String)] = [
         ("General", "gearshape"),
-        ("Edges", "rectangle.on.rectangle"),
-        ("Corners", "square.grid.2x2"),
+        ("Trackpad", "rectangle.and.hand.point.up.left"),
         ("Feedback", "waveform")
     ]
 
@@ -40,9 +41,7 @@ struct SettingsView: View {
             case 0:
                 general
             case 1:
-                edges
-            case 2:
-                corners
+                trackpad
             default:
                 feedback
             }
@@ -116,49 +115,56 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: Edges
+    // MARK: Trackpad
 
     @ViewBuilder
-    private var edges: some View {
+    private var trackpad: some View {
         Section {
-            VStack(alignment: .leading, spacing: 8) {
-                TrackpadMapView(
-                    edgeWidth: store.settings.edgeWidth,
-                    activeArea: store.settings.activeArea,
-                    swapSides: store.settings.swapSides,
-                    mediaStrip: store.settings.mediaStripEnabled,
-                    keyboardEdge: keyboardEdgeOn
-                )
+            VStack(spacing: 8) {
+                LiveTrackpadView(model: model, settings: store.settings, selection: $selection)
+                    .frame(width: 340, height: 210)
 
-                HStack(spacing: 14) {
-                    HStack(spacing: 5) {
-                        RailGlyph(edge: .left, tint: Color(nsColor: .systemYellow))
-                        Text(store.settings.swapSides ? "Volume" : "Brightness")
-                    }
-                    HStack(spacing: 5) {
-                        RailGlyph(edge: .right, tint: .primary)
-                        Text(store.settings.swapSides ? "Brightness" : "Volume")
-                    }
-                    if keyboardEdgeOn {
-                        HStack(spacing: 5) {
-                            RailGlyph(edge: .top, tint: Color(nsColor: .systemYellow))
-                            Text("Keyboard")
-                        }
-                    }
-                    if store.settings.mediaStripEnabled {
-                        HStack(spacing: 5) {
-                            RailGlyph(edge: .bottom, tint: .accentColor)
-                            Text("Media")
-                        }
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                Text("Click an edge or a corner to change it.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
+            .frame(maxWidth: .infinity)
             .padding(.vertical, 4)
         }
 
-        Section("Edge area") {
+        switch selection {
+        case .edge(.top):
+            Section("Top edge") {
+                toggleRow(
+                    "Keyboard backlight",
+                    detail: "Pull down from the top edge. The distance from the edge sets the level.",
+                    isOn: $store.settings.keyboardEdgeEnabled
+                )
+            }
+        case .edge(.bottom):
+            Section("Bottom edge") {
+                toggleRow(
+                    "Media strip",
+                    detail: "Swipe the bottom middle for the next or previous track, or to skip 10 s on YouTube. Double-tap it to play or pause.",
+                    isOn: $store.settings.mediaStripEnabled
+                )
+            }
+        case .corner(let corner):
+            cornerInspector(corner)
+        default:
+            sideEdgeInspector
+        }
+    }
+
+    @ViewBuilder
+    private var sideEdgeInspector: some View {
+        Section("Side edges") {
+            toggleRow(
+                "Swap sides",
+                detail: "Use the left edge for volume and the right edge for brightness.",
+                isOn: $store.settings.swapSides
+            )
+
             LabeledContent("Edge width") {
                 HStack(spacing: 10) {
                     Slider(
@@ -190,144 +196,94 @@ struct SettingsView: View {
 
         Section("Behavior") {
             toggleRow(
-                "Swap sides",
-                detail: "Use the left edge for volume and the right edge for brightness.",
-                isOn: $store.settings.swapSides
-            )
-            toggleRow(
                 "Require Fn or Option",
                 detail: "A slide only works while you hold Fn or Option.",
                 isOn: $store.settings.requireModifier
-            )
-            toggleRow(
-                "Freeze pointer",
-                detail: "The pointer hides and stays still while you slide.",
-                isOn: $store.settings.cursorFreeze
             )
             toggleRow(
                 "Precise sliding",
                 detail: "Every slide moves in fine steps, so the slide must be longer.",
                 isOn: $store.settings.preciseSliding
             )
-            if model.keyboardAvailable {
-                toggleRow(
-                    "Keyboard backlight",
-                    detail: "Pull down from the top edge. The distance from the edge sets the level.",
-                    isOn: $store.settings.keyboardEdgeEnabled
-                )
+            toggleRow(
+                "Freeze pointer",
+                detail: "The pointer hides and stays still while you slide.",
+                isOn: $store.settings.cursorFreeze
+            )
+            LabeledContent("Test the pointer freeze") {
+                Button("Freeze for 3 s") {
+                    PointerFreezeTester.shared.run()
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func cornerInspector(_ corner: Corner) -> some View {
+        let action = store.settings.cornerActions[corner.rawValue]
+
+        Section("\(corner.displayName) corner") {
+            Picker("Double-tap", selection: Binding(
+                get: { store.settings.cornerActions[corner.rawValue] },
+                set: { store.settings.cornerActions[corner.rawValue] = $0 }
+            )) {
+                Label("None", systemImage: "minus.circle")
+                    .tag(CornerAction?.none)
+                ForEach(CornerAction.allCases, id: \.self) { action in
+                    Label(action.displayName, systemImage: action.symbolName)
+                        .tag(action as CornerAction?)
+                }
+            }
+
+            if let action, let note = cornerNote(action) {
+                Text(note)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            // Every corner with this action shares one shortcut and one key combo.
+            if action == .shortcut {
+                LabeledContent("Shortcut name") {
+                    TextField("Shortcut name", text: $store.settings.shortcutName, prompt: Text("Shortcut name"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 200)
+                }
+            } else if action == .keyCombo {
+                LabeledContent("Keys") {
+                    KeyComboRecorder(
+                        keyCode: $store.settings.keyComboKeyCode,
+                        modifiers: $store.settings.keyComboModifiers
+                    )
+                }
             }
         }
 
-        Section("Bottom edge") {
-            toggleRow(
-                "Media strip",
-                detail: "Swipe the bottom middle for the next or previous track, or to skip 10 s on YouTube. Double-tap it to play or pause.",
-                isOn: $store.settings.mediaStripEnabled
-            )
+        if let action, action.needsAccessibility, !model.permissionGranted {
+            Section {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "hand.raised.fill")
+                        .foregroundStyle(warningOrange)
+                        .accessibilityHidden(true)
+                    Text("\(action.displayName) needs Accessibility.")
+                    Spacer(minLength: 0)
+                    Button("Open Privacy Settings") {
+                        model.onRequestPermission?()
+                    }
+                }
+            }
         }
     }
 
-    private var keyboardEdgeOn: Bool {
-        model.keyboardAvailable && store.settings.keyboardEdgeEnabled
-    }
-
-    /// The assigned actions that cannot run until Accessibility is on.
-    private var accessibilityActions: [CornerAction] {
-        CornerAction.allCases.filter {
-            $0.needsAccessibility && store.settings.cornerActions.values.contains($0)
-        }
-    }
-
-    private var shortcutOwner: Corner? {
-        Corner.allCases.first { store.settings.cornerActions[$0.rawValue] == .shortcut }
-    }
-
-    private var comboOwner: Corner? {
-        Corner.allCases.first { store.settings.cornerActions[$0.rawValue] == .keyCombo }
-    }
-
-    private func cornerNote(_ action: CornerAction?) -> String? {
-        guard let action else { return nil }
+    private func cornerNote(_ action: CornerAction) -> String? {
         switch action {
         case .mute: return "Toggles the system mute."
         case .sleepDisplay: return "Sleeps the whole Mac."
-        case .shortcut: return "Needs the Shortcuts app."
+        case .shortcut: return "Runs a shortcut from the Shortcuts app."
         case .keyCombo: return "Sends the recorded keys."
         case .muteMicrophone: return "Toggles the input device mute."
         case .nextOutput: return "Switches the default output device."
         case .lock, .screenshot, .missionControl, .screenSaver, .playPause, .nextTrack, .previousTrack: return nil
-        }
-    }
-
-    // MARK: Corners
-
-    @ViewBuilder
-    private var corners: some View {
-        Section {
-            VStack(spacing: 8) {
-                CornerPadView(actions: $store.settings.cornerActions)
-                    .frame(width: 400, height: 170)
-
-                Text("Click a corner to choose its action. Double-tap that corner on the trackpad to run it.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity)
-        }
-
-        // One notice for the page instead of a line under each corner.
-        if !model.permissionGranted, !accessibilityActions.isEmpty {
-            Section {
-                Label("\(ListFormatter.localizedString(byJoining: accessibilityActions.map(\.displayName))) \(accessibilityActions.count == 1 ? "needs" : "need") Accessibility. Turn it on in System Settings > Privacy & Security > Accessibility.", systemImage: "hand.raised.fill")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-        }
-
-        Section("Corner actions") {
-            ForEach(Corner.allCases, id: \.self) { corner in
-                VStack(alignment: .leading, spacing: 6) {
-                    Picker(corner.displayName, selection: Binding(
-                        get: { store.settings.cornerActions[corner.rawValue] },
-                        set: { store.settings.cornerActions[corner.rawValue] = $0 }
-                    )) {
-                        Label("None", systemImage: "minus.circle")
-                            .tag(CornerAction?.none)
-                        ForEach(CornerAction.allCases, id: \.self) { action in
-                            Label(action.displayName, systemImage: action.symbolName)
-                                .tag(action as CornerAction?)
-                        }
-                    }
-
-                    if let action = store.settings.cornerActions[corner.rawValue],
-                       let note = cornerNote(action) {
-                        HStack(spacing: 8) {
-                            Text(note)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-
-                            Spacer(minLength: 0)
-
-                            if action == .shortcut, corner == shortcutOwner {
-                                TextField(
-                                    "Shortcut name",
-                                    text: $store.settings.shortcutName,
-                                    prompt: Text("Shortcut name")
-                                )
-                                .labelsHidden()
-                                .textFieldStyle(.roundedBorder)
-                                .controlSize(.small)
-                                .frame(width: 170)
-                            } else if action == .keyCombo, corner == comboOwner {
-                                KeyComboRecorder(
-                                    keyCode: $store.settings.keyComboKeyCode,
-                                    modifiers: $store.settings.keyComboModifiers
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -337,12 +293,18 @@ struct SettingsView: View {
     private var feedback: some View {
         Section("Haptics") {
             LabeledContent("Strength") {
-                SegmentPicker(
-                    title: "Haptic strength",
-                    options: HapticStrength.allCases,
-                    selection: $store.settings.haptics,
-                    label: { $0.displayName }
-                )
+                HStack(spacing: 8) {
+                    SegmentPicker(
+                        title: "Haptic strength",
+                        options: HapticStrength.allCases,
+                        selection: $store.settings.haptics,
+                        label: { $0.displayName }
+                    )
+                    Button("Test") {
+                        HapticService.shared.tick(strength: store.settings.haptics, atLimit: false)
+                    }
+                    .disabled(store.settings.haptics == .off)
+                }
             }
             toggleRow(
                 "Buzz on mute",
@@ -354,47 +316,36 @@ struct SettingsView: View {
         Section("On-screen display") {
             toggleRow(
                 "Show HUD",
-                detail: "Levels appear at the bottom of the pointer's screen.",
+                detail: "Levels appear on the screen with the pointer.",
                 isOn: $store.settings.hudEnabled
             )
-            LabeledContent("Hide after") {
-                HStack(spacing: 10) {
-                    Slider(
-                        value: Binding(
-                            get: { store.settings.hudDuration },
-                            set: { store.settings.hudDuration = ($0 * 10).rounded() / 10 }
-                        ),
-                        in: 0.4...2.0
+            Group {
+                LabeledContent("Position") {
+                    SegmentPicker(
+                        title: "HUD position",
+                        options: HUDPosition.allCases,
+                        selection: $store.settings.hudPosition,
+                        label: { $0.displayName }
                     )
-                        .labelsHidden()
-                    Text("\(String(format: "%.1f", store.settings.hudDuration)) s")
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .frame(width: 36, alignment: .trailing)
+                }
+                LabeledContent("Hide after") {
+                    HStack(spacing: 10) {
+                        Slider(
+                            value: Binding(
+                                get: { store.settings.hudDuration },
+                                set: { store.settings.hudDuration = ($0 * 10).rounded() / 10 }
+                            ),
+                            in: 0.4...2.0
+                        )
+                            .labelsHidden()
+                        Text("\(String(format: "%.1f", store.settings.hudDuration)) s")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 36, alignment: .trailing)
+                    }
                 }
             }
             .disabled(!store.settings.hudEnabled)
-        }
-
-        Section("Try it") {
-            HStack(spacing: 10) {
-                Button {
-                    HapticService.shared.tick(
-                        strength: store.settings.haptics,
-                        atLimit: false
-                    )
-                } label: {
-                    Label("Test haptics", systemImage: "waveform.path.ecg")
-                }
-
-                Button {
-                    PointerFreezeTester.shared.run()
-                } label: {
-                    Label("Pointer freeze (3 s)", systemImage: "cursorarrow.rays")
-                }
-
-                Spacer(minLength: 0)
-            }
         }
     }
 }

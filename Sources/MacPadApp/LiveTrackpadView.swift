@@ -83,7 +83,8 @@ struct LiveTrackpadView: View {
             }
             .frame(width: 9, height: height)
             .animation(Motion.glide, value: value)
-            .overlay(ring(on: live || isSelected(.edge(edge)), radius: 7))
+            // Both rails share one inspector, so both show as selected.
+            .overlay(ring(on: live || isSelected(.edge(.left)) || isSelected(.edge(.right)), radius: 7))
             .scaleEffect(x: live ? 1.25 : 1, y: 1)
             .frame(width: 26, height: height + 12)
         }
