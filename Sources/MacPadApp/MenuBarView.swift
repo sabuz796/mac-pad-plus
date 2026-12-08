@@ -73,7 +73,7 @@ struct MenuBarView: View {
         return HStack(alignment: .top, spacing: 8) {
             Image(systemName: trackpadReady ? "hand.raised.fill" : "exclamationmark.triangle.fill")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(warningOrange)
+                .foregroundStyle(Color(nsColor: .systemOrange))
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
@@ -173,8 +173,8 @@ struct MenuBarView: View {
             Divider()
 
             VStack(spacing: 2) {
-                PanelMenuRow(title: "Settings…", shortcut: "⌘,", action: onSettings)
-                PanelMenuRow(title: "Quit MacPad+", shortcut: "⌘Q", action: onQuit)
+                PanelMenuRow(title: "Settings…", action: onSettings)
+                PanelMenuRow(title: "Quit MacPad+", action: onQuit)
             }
         }
     }
@@ -184,7 +184,6 @@ struct MenuBarView: View {
 /// text into the panel's padding, so the text lines up with the rows above.
 private struct PanelMenuRow: View {
     let title: String
-    let shortcut: String
     let action: () -> Void
 
     @State private var hovering = false
@@ -192,12 +191,10 @@ private struct PanelMenuRow: View {
     var body: some View {
         Button(action: action) {
             HStack {
+                // No ⌘ hints: the panel never becomes key, so the keys would
+                // reach the app in front, not MacPad+.
                 Text(title)
                 Spacer()
-                // A hint only: the panel does not handle these keys itself.
-                Text(shortcut)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
             }
             .font(.callout)
             .padding(.horizontal, 8)

@@ -277,7 +277,7 @@ struct SettingsView: View {
             Section {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "hand.raised.fill")
-                        .foregroundStyle(warningOrange)
+                        .foregroundStyle(Color(nsColor: .systemOrange))
                         .accessibilityHidden(true)
                     Text("\(action.displayName) needs Accessibility.")
                     Spacer(minLength: 0)

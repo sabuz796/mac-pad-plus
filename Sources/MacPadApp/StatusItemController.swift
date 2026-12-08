@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// Menu bar item plus an owned panel (no NSPopover): the panel opens,
@@ -20,6 +21,7 @@ final class StatusItemController: NSObject {
     private let onToggle: (Bool) -> Void
     private let onPause: (Bool) -> Void
 
+    private var setupWatch: AnyCancellable?
     private var outsideClickMonitor: Any?
     private var localClickMonitor: Any?
 
@@ -40,6 +42,12 @@ final class StatusItemController: NSObject {
         super.init()
         configureStatusItem()
         configurePanel()
+        // The setup card can appear or go while the panel is open (Try Again,
+        // a grant), so refit the panel and keep its top under the menu bar.
+        setupWatch = model.$gestureAvailable.combineLatest(model.$permissionGranted)
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refitPanel() }
     }
 
     private func configureStatusItem() {
@@ -142,6 +150,14 @@ final class StatusItemController: NSObject {
             context.duration = 0.12
             panelView.animator().alphaValue = 1
         }
+    }
+
+    private func refitPanel() {
+        guard panel.isVisible, let view = panel.contentView else { return }
+        view.layoutSubtreeIfNeeded()
+        let size = view.fittingSize
+        panel.setContentSize(NSSize(width: max(320, size.width), height: max(300, size.height)))
+        positionPanel()
     }
 
     func closePanel() {

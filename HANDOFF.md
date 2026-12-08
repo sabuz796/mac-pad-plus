@@ -4,12 +4,12 @@
 2026-12-08
 
 ## Branch
-`main`
+`100x/live-trackpad`, from `main` at the audit commit. Not pushed.
 
 ## State
-- MacPad+ 0.1.0 (build 1) is a working prototype. It builds, runs in the menu bar, and passes 53 unit tests.
-- Pre-release audit done. Fixes: `CornerPadView.swift` staged, launch-time mic restore removed, `LICENSE` dropped from `.gitignore`, README test count and display limit corrected, this file trimmed.
-- Nothing is committed or pushed from this round.
+- MacPad+ 0.1.0 (build 1) is a working prototype. It builds and passes 59 unit tests.
+- This branch builds UI direction B, "Live Trackpad": the panel shows a live map of the trackpad (`LiveTrackpadView`), one setup card replaces two warnings, the HUD can show beside the slid edge (`HUDPosition`, Bottom by default), and Settings has three panes: General, Trackpad (clickable map with an inspector), Feedback.
+- Two polish passes and three review rounds by an Opus judge are done and answered (`.100x/`, not in git). Not yet tested by hand on a real trackpad: that is the release gate.
 
 ## Done
 - SwiftPM package: `MacPadCore` (pure logic, tested) and `MacPadApp` (AppKit shell, SwiftUI content, no test target).
@@ -21,7 +21,12 @@
 - All 13 corner actions fired from real double-taps on 2026-12-04.
 
 ## Next
-1. Commit this round and push to the public repo (ask first).
+1. Hand test on a real trackpad, then merge or push (ask first):
+   - 10 slow and fast slides per side edge; lift mid-slide, add a second finger, slide off the pad. The pointer returns every time.
+   - HUD at Bottom, then Beside the edge (left, right, top; Swap sides on; an external display).
+   - Panel: change levels and mute with keys, then open it; numbers and "Muted" match. Setup card: revoke and grant Accessibility; the panel stays under the menu bar.
+   - Settings > Trackpad: click every map part; two corners with Shortcut show the shared note; Edge width and Active area change the feel.
+   - Onboarding Try it: no error line, each side check turns green and stays. MacPad+ off dims the map and stops gestures. Light, dark, Reduce Motion.
 2. Add screenshots or a short recording to the README.
 3. Developer ID signing, notarization, DMG release.
 4. Update check that opens GitHub Releases.
@@ -34,7 +39,9 @@
 - The app target has no tests. Fixes there (typing-guard clock, `MultitouchSource` lock, backlight pick-up) are verified by build, reading and hand tests only.
 - Force-killing the app while its panel is open once wedged the menu bar until logout. `build.sh --install` quits gracefully and copies over the bundle.
 - `SegmentPicker` buttons take keyboard focus only with Keyboard navigation turned on in System Settings.
-- With Swap sides on, the panel level card still shows brightness on the left.
+- Gestures pause while the menu panel is open, so the live edge highlight shows only on the onboarding Try it page.
+- Deferred UI ideas (owner's call): drag a rail in the panel to set a level; merge welcome and Try it; per-pane Settings heights; keyboard level in the top bar; corner flash; strip and corner marks on Try it.
+- Off-screen shots (`--panel-shot`, `--settings-shot`, `--hud-shot`) read the saved settings and a fresh model, so they never show the keyboard bar or a live flash.
 
 ## Risks
 - Private frameworks (`MultitouchSupport`, `DisplayServices`, `MediaRemote`, `CoreBrightness`, `CoreDock`) can change in any macOS update. Each symbol is looked up at run time, so a missing one disables a feature instead of crashing (inference for the actuator call, whose signature comes from community headers).
@@ -55,3 +62,5 @@
 - YouTube skip sends L/J to the front browser only, so a background tab never takes the swipe from the music app.
 - A mic mute is the user's choice. Neither a quit nor a crash undoes it; the next launch leaves the mic as it is.
 - Settings use a toolbar with panes, per Apple's settings guidance. Green means "on" only.
+- The HUD stays at the bottom by default; "Beside the edge" is an option. The owner chose it.
+- Gestures stay paused while the panel is open, so a click in the panel never starts a slide.

@@ -202,6 +202,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showSettings() {
         // The gate stops polling after a grant, so recheck for a revoke here.
         permission.start()
+        // The Settings map shows the levels; the panel may not have opened first.
+        controller.refreshLevels()
         // The login item can change in System Settings while the app runs.
         let loginEnabled = SMAppService.mainApp.status == .enabled
         if store.settings.launchAtLogin != loginEnabled {

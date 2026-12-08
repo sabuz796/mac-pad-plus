@@ -50,9 +50,12 @@ struct LiveTrackpadView: View {
                     edgeBar(.bottom, on: settings.mediaStripEnabled, size: size)
                 }
 
-                // On the panel an unused corner shows nothing; Settings shows a plus.
-                ForEach(Corner.allCases.filter { isEditing || settings.cornerActions[$0.rawValue] != nil }, id: \.self) { corner in
-                    cornerDot(corner, size: size)
+                // Corners only in Settings: on the panel a Mute glyph read as
+                // "sound is muted" next to the volume readout.
+                if isEditing {
+                    ForEach(Corner.allCases, id: \.self) { corner in
+                        cornerDot(corner, size: size)
+                    }
                 }
             }
         }
@@ -129,9 +132,7 @@ struct LiveTrackpadView: View {
                 }
             }
             .frame(width: 22, height: 22)
-            .overlay(ring(on: isSelected(.corner(corner)), radius: 11))
-            // The glyph is the action, not a state: the name says so on hover.
-            .help("Double-tap: \(action?.displayName ?? "no action")")
+            .overlay(ring(on: isSelected(.corner(corner)), radius: 14))
             .frame(width: 30, height: 30)
         }
         .position(x: x, y: y)

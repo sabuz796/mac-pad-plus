@@ -10,10 +10,10 @@ Status: working prototype. Edge sliders, the HUD, haptics, pointer freeze, the t
 - Slide the right edge up or down to change volume.
 - Pull down from the top edge to set the keyboard backlight. The distance from the edge is the level: 0 at the edge, full at the bottom. The level does not change until your finger reaches the current level, so a slide never drops it to 0 first.
 - Double-tap a corner to run the action you assign to it. Nine are built in: Mute, Toggle mic, Next output, Play/Pause, Next track, Previous track, Mission Control, Screen saver, and Screenshot. You can also assign Lock screen, Sleep Mac, Shortcut, or Key combo. Top-right mutes by default. A corner with no action, or a Shortcut or Key combo that is not set up, shows a short message instead of doing nothing.
-- Watch a short animation of the corner double-tap in Settings and in onboarding.
+- Watch a short animation of the corner double-tap in onboarding.
 - Swipe the bottom middle to skip tracks. On YouTube in Firefox, Safari, Chrome or Brave, the swipe skips 10 seconds instead when the browser is in front. Double-tap it to play or pause. Its switch is on the Trackpad page in Settings: click the bottom edge of the map.
 - Change any edge or corner on the Trackpad page in Settings: click it on the trackpad map, then change it below the map.
-- See your trackpad in the menu panel: the side rails show the levels and the corners show their actions. On the onboarding Try it page, the edge you slide also lights up.
+- See your trackpad in the menu panel: the side rails show the levels. On the onboarding Try it page, the edge you slide also lights up.
 - See a HUD message for Next, Previous, Play/Pause, Muted, and Unmuted.
 - Hold Shift-Option for fine steps.
 - See a native-style HUD on the screen with the pointer, at the bottom or beside the edge you slide.
@@ -139,7 +139,7 @@ The hot path is event driven. It reads a contact frame, updates a small state ma
 - The app restarts the trackpad source 1 second after wake, and when a trackpad connects or disconnects. Connecting or removing a Magic Trackpad is not tested.
 - An ad-hoc build loses the Accessibility grant after every rebuild, and the typing guard stops until you grant it again. Sign with the `MacPad Dev` certificate to keep the grant (see Build).
 - The typing guard waits 0.8 seconds after the last key press. A slide must also move at least 5 percent of the edge while held for at least 60 ms. Taps, press-drumming, and palm drift never reach that gate.
-- The typing guard cannot see typing in password fields, or in Terminal with Secure Keyboard Entry on. macOS hides those key presses from other apps. The menu shows "Needs Accessibility" on the typing guard row when the grant is missing.
+- The typing guard cannot see typing in password fields, or in Terminal with Secure Keyboard Entry on. macOS hides those key presses from other apps. The panel shows "Off" on the typing guard row when the grant is missing.
 - A corner double-tap needs the first tap to be short, under 0.3 seconds. A long rest in a corner followed by a tap does not fire. A third tap in a row fires nothing; the pairs are first-and-second, then third-and-fourth.
 - Palm-heel contacts are rejected at touch-down: narrow and long ellipses (short axis under 6.5 and long axis over 9.2 sensor units), as calibrated on this trackpad.
 - Only one trackpad is read: the one with the larger surface. With a Magic Trackpad connected to a MacBook, the built-in trackpad's edges do nothing. The Touch Bar device is ignored, so typing near it cannot change a level.

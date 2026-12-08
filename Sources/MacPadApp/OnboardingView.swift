@@ -118,7 +118,7 @@ struct OnboardingView: View {
         VStack(spacing: 18) {
             Image(systemName: permission.granted ? "checkmark.shield.fill" : "hand.raised.fill")
                 .font(.system(size: 44))
-                .foregroundStyle(permission.granted ? appleGreen : warningOrange)
+                .foregroundStyle(permission.granted ? appleGreen : Color(nsColor: .systemOrange))
                 .accessibilityHidden(true)
 
             Text(permission.granted ? "Access granted" : "MacPad+ needs Accessibility access")
