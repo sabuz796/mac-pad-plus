@@ -25,6 +25,8 @@ enum SelfTest {
         brightness.set(originalBrightness)
         print("brightness: \(brightnessChanged ? "ok" : "failed")")
 
+        // set() unmutes, so the mute state is put back after the checks.
+        let startedMuted = volume.isMuted()
         let originalVolume = volume.current()
         volume.set(originalVolume > 0.05 ? originalVolume - 0.05 : originalVolume + 0.05)
         Thread.sleep(forTimeInterval: 0.2)
@@ -39,6 +41,9 @@ enum SelfTest {
         volume.toggleMute()
         Thread.sleep(forTimeInterval: 0.1)
         print("mute: \(wasMuted != isMuted ? "ok" : "failed")")
+        if volume.isMuted() != startedMuted {
+            volume.toggleMute()
+        }
 
         let media = MediaService()
         print("media: \(media.isAvailable ? "symbol present" : "unavailable")")

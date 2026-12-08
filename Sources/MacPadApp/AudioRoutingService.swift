@@ -6,10 +6,11 @@ final class AudioRoutingService {
     static let shared = AudioRoutingService()
 
     private let defaults = UserDefaults.standard
-    private let markerKey = "micMutedByApp"
-    private let savedVolumeKey = "micSavedVolume"
-    private let savedMutedKey = "micSavedMuted"
-    private let savedUIDKey = "micSavedDeviceUID"
+    // One record per mic the app muted, keyed by device UID, so muting one mic
+    // never touches the saved volume of another: [uid: ["volume": Double]].
+    // Nothing restores these at launch: a mute is the person's choice, and
+    // turning a mic back on after a crash would make it live without notice.
+    private let savedMicsKey = "micSavedStates"
 
     private init() {}
 
@@ -28,79 +29,55 @@ final class AudioRoutingService {
         guard let device = defaultDevice(kAudioHardwarePropertyDefaultInputDevice) else {
             return false
         }
-
-        // One saved state exists. If it belongs to another mic, restore that
-        // mic first, or this toggle would overwrite or clear its only record.
-        if defaults.bool(forKey: markerKey),
-           let savedUID = defaults.string(forKey: savedUIDKey),
-           savedUID != deviceUID(device: device) {
-            restoreIfNeeded()
-        }
+        let uid = deviceUID(device: device)
 
         if let muted = isMuted(device: device) {
             if muted {
                 let ok = setMuted(device: device, muted: false)
-                if ok { clearMarker() }
+                if ok { forget(uid: uid) }
                 return ok
             }
-            remember(volume: inputVolume(device: device), muted: false, device: device)
+            remember(volume: inputVolume(device: device), uid: uid)
             return setMuted(device: device, muted: true)
         }
 
         // Some inputs expose no mute property. Use the volume as a mute switch.
         guard let volume = inputVolume(device: device) else { return false }
         if volume > 0.001 {
-            remember(volume: volume, muted: false, device: device)
+            remember(volume: volume, uid: uid)
             return setInputVolume(device: device, value: 0)
         }
         // No saved volume means this app did not silence the mic. Full gain
         // could clip a live call, so fall back to half.
-        let saved = defaults.object(forKey: savedVolumeKey) as? Double ?? 0.5
+        let saved = uid.flatMap { savedMics()[$0]?["volume"] as? Double } ?? 0.5
         let ok = setInputVolume(device: device, value: Float(saved))
-        if ok { clearMarker() }
+        if ok { forget(uid: uid) }
         return ok
     }
 
-    /// Undoes a mute that a crash left behind.
-    func restoreIfNeeded() {
-        guard defaults.bool(forKey: markerKey) else { return }
-        // The saved values belong to the mic that was muted, which may no
-        // longer be the default input. Restore that mic, found by its UID.
-        let device: AudioDeviceID?
-        if let savedUID = defaults.string(forKey: savedUIDKey) {
-            device = inputDevice(uid: savedUID)
-        } else {
-            device = defaultDevice(kAudioHardwarePropertyDefaultInputDevice)
-        }
-        // An unplugged mic keeps its record, so it is restored when it is back.
-        guard let device else { return }
-        if let saved = defaults.object(forKey: savedVolumeKey) as? Double {
-            _ = setInputVolume(device: device, value: Float(saved))
-        }
-        if isMuted(device: device) != nil {
-            _ = setMuted(device: device, muted: defaults.bool(forKey: savedMutedKey))
-        }
-        clearMarker()
+    private func savedMics() -> [String: [String: Any]] {
+        defaults.dictionary(forKey: savedMicsKey) as? [String: [String: Any]] ?? [:]
     }
 
-    private func remember(volume: Float?, muted: Bool, device: AudioDeviceID) {
-        defaults.set(true, forKey: markerKey)
-        defaults.set(muted, forKey: savedMutedKey)
-        if let volume {
-            defaults.set(Double(volume), forKey: savedVolumeKey)
-        }
-        if let uid = deviceUID(device: device) {
-            defaults.set(uid, forKey: savedUIDKey)
-        } else {
-            defaults.removeObject(forKey: savedUIDKey)
-        }
+    // A mic without a UID cannot be found again later, so it gets no record.
+    private func remember(volume: Float?, uid: String?) {
+        guard let uid else { return }
+        var mics = savedMics()
+        var state: [String: Any] = [:]
+        state["volume"] = volume.map { Double($0) }
+        mics[uid] = state
+        defaults.set(mics, forKey: savedMicsKey)
+    }
+
+    private func forget(uid: String?) {
+        guard let uid else { return }
+        var mics = savedMics()
+        mics[uid] = nil
+        defaults.set(mics, forKey: savedMicsKey)
     }
 
     func clearMarker() {
-        defaults.removeObject(forKey: markerKey)
-        defaults.removeObject(forKey: savedVolumeKey)
-        defaults.removeObject(forKey: savedMutedKey)
-        defaults.removeObject(forKey: savedUIDKey)
+        defaults.removeObject(forKey: savedMicsKey)
     }
 
     func selectNextOutput() -> Bool {
@@ -217,48 +194,77 @@ final class AudioRoutingService {
     }
 
     private func isMuted(device: AudioDeviceID) -> Bool? {
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyMute,
-            mScope: kAudioDevicePropertyScopeInput,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        var value: UInt32 = 0
-        var size = UInt32(MemoryLayout<UInt32>.size)
-        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr else {
-            return nil
-        }
-        return value != 0
+        inputValue(kAudioDevicePropertyMute, device: device, initial: UInt32(0)).map { $0 != 0 }
     }
 
     private func setMuted(device: AudioDeviceID, muted: Bool) -> Bool {
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyMute,
-            mScope: kAudioDevicePropertyScopeInput,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        var value: UInt32 = muted ? 1 : 0
-        return AudioObjectSetPropertyData(
-            device,
-            &address,
-            0,
-            nil,
-            UInt32(MemoryLayout<UInt32>.size),
-            &value
-        ) == noErr
+        setInputValue(kAudioDevicePropertyMute, device: device, value: UInt32(muted ? 1 : 0))
     }
 
     private func inputVolume(device: AudioDeviceID) -> Float? {
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyVolumeScalar,
-            mScope: kAudioDevicePropertyScopeInput,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        var value: Float32 = 0
-        var size = UInt32(MemoryLayout<Float32>.size)
-        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr else {
-            return nil
+        inputValue(kAudioDevicePropertyVolumeScalar, device: device, initial: Float32(0))
+    }
+
+    private func elements() -> [AudioObjectPropertyElement] {
+        [
+            kAudioObjectPropertyElementMain,
+            AudioObjectPropertyElement(1),
+            AudioObjectPropertyElement(2)
+        ]
+    }
+
+    // Some mics expose mute and volume per channel only, with no master.
+    // Same rule as VolumeService: read the master, else the first channel
+    // that answers.
+    private func inputValue<T: BitwiseCopyable>(
+        _ selector: AudioObjectPropertySelector,
+        device: AudioDeviceID,
+        initial: T
+    ) -> T? {
+        for element in elements() {
+            var address = AudioObjectPropertyAddress(
+                mSelector: selector,
+                mScope: kAudioDevicePropertyScopeInput,
+                mElement: element
+            )
+            var value = initial
+            var size = UInt32(MemoryLayout<T>.size)
+            if AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr {
+                return value
+            }
         }
-        return value
+        return nil
+    }
+
+    // Write the master, else every channel, so no channel stays live.
+    private func setInputValue<T: BitwiseCopyable>(
+        _ selector: AudioObjectPropertySelector,
+        device: AudioDeviceID,
+        value: T
+    ) -> Bool {
+        var wroteAny = false
+        for (index, element) in elements().enumerated() {
+            var address = AudioObjectPropertyAddress(
+                mSelector: selector,
+                mScope: kAudioDevicePropertyScopeInput,
+                mElement: element
+            )
+            var newValue = value
+            if AudioObjectSetPropertyData(
+                device,
+                &address,
+                0,
+                nil,
+                UInt32(MemoryLayout<T>.size),
+                &newValue
+            ) == noErr {
+                if index == 0 {
+                    return true
+                }
+                wroteAny = true
+            }
+        }
+        return wroteAny
     }
 
     private func deviceUID(device: AudioDeviceID) -> String? {
@@ -277,44 +283,7 @@ final class AudioRoutingService {
         return uid.takeRetainedValue() as String
     }
 
-    private func inputDevice(uid: String) -> AudioDeviceID? {
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyTranslateUIDToDevice,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        var qualifier = uid as CFString
-        var device = AudioDeviceID(0)
-        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        // The qualifier is a pointer to the CFString reference, as the
-        // property expects; the explicit pointer makes that intent clear.
-        let result = withUnsafePointer(to: &qualifier) { pointer in
-            AudioObjectGetPropertyData(
-                AudioObjectID(kAudioObjectSystemObject),
-                &address,
-                UInt32(MemoryLayout<CFString>.size),
-                pointer,
-                &size,
-                &device
-            )
-        }
-        return result == noErr && device != kAudioObjectUnknown ? device : nil
-    }
-
     private func setInputVolume(device: AudioDeviceID, value: Float) -> Bool {
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyVolumeScalar,
-            mScope: kAudioDevicePropertyScopeInput,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        var newValue = value
-        return AudioObjectSetPropertyData(
-            device,
-            &address,
-            0,
-            nil,
-            UInt32(MemoryLayout<Float32>.size),
-            &newValue
-        ) == noErr
+        setInputValue(kAudioDevicePropertyVolumeScalar, device: device, value: value)
     }
 }

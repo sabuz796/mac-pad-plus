@@ -45,6 +45,8 @@ final class GestureController {
     private var watchdog: DispatchWorkItem?
     // Host time of the last key press, not yet handed to the engine.
     private var pendingTypingHostTime: Double?
+    // Host time of the last frame with a finger down.
+    private var lastTouchTime: Double = 0
 
     private(set) var isAvailable = false
     private(set) var lastError: String?
@@ -73,6 +75,18 @@ final class GestureController {
         source.stop()
         releaseCursor()
         isAvailable = false
+    }
+
+    /// Reopens the trackpad after wake or when a trackpad comes or goes.
+    /// The device list is re-read, so the larger pad is picked again.
+    func restart() {
+        source.stop()
+        // A slide cut off by the stop never gets its lift frame.
+        queue.sync {
+            engine.reset()
+            finish(cancelled: true)
+        }
+        start()
     }
 
     func updateSettings(_ settings: AppSettings) {
@@ -116,6 +130,10 @@ final class GestureController {
     }
 
     private func handle(_ frame: TouchFrame) {
+        if frame.samples.contains(where: { $0.phase != .ended }) {
+            lastTouchTime = CACurrentMediaTime()
+        }
+
         lock.lock()
         let settings = snapshot
         let isEnabled = enabled
@@ -146,6 +164,13 @@ final class GestureController {
             pendingTypingHostTime = nil
         }
 
+        // Re-arm on every frame, not only on .moved: a finger resting inside
+        // the dead zone sends no events but is still down. The watchdog only
+        // covers a missed lift, when frames stop arriving.
+        if gestureActive {
+            scheduleWatchdog()
+        }
+
         let fine = flags.contains(.maskShift) && flags.contains(.maskAlternate)
         let zone = EdgeZone(width: settings.edgeWidth, activeArea: settings.activeArea)
         let events = engine.process(frame: frame, fine: fine, edges: zone)
@@ -174,8 +199,7 @@ final class GestureController {
 
             if edge == .left || edge == .right || isKeyboardEdge(edge, settings: settings) {
                 // Only level slides freeze the pointer, so only they need the
-                // watchdog. A bottom swipe never sends .moved to re-arm it, so
-                // a hold past 1.2 s would reset the engine mid-swipe.
+                // watchdog.
                 gestureActive = true
                 scheduleWatchdog()
                 let target = target(for: edge, settings: settings)
@@ -194,7 +218,6 @@ final class GestureController {
 
         case .moved(let edge, let delta, let fine):
             guard edge == .left || edge == .right || isKeyboardEdge(edge, settings: settings) else { return }
-            scheduleWatchdog()
             let target = target(for: edge, settings: settings)
             let isFine = fine || settings.preciseSliding
             if target == .keyboard {
@@ -243,7 +266,10 @@ final class GestureController {
             refreshLevels()
 
         case .cornerDoubleTap(let corner):
-            guard let action = settings.cornerActions[corner.rawValue] else { return }
+            guard let action = settings.cornerActions[corner.rawValue] else {
+                showNotSetUp("No action set", settings)
+                return
+            }
             perform(action, settings: settings)
 
         case .mediaSwipe(let direction):
@@ -290,8 +316,19 @@ final class GestureController {
     }
 
     private func perform(_ action: CornerAction, settings: AppSettings) {
+        // An empty slot would otherwise read as a run that failed.
+        if action == .shortcut,
+           settings.shortcutName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            showNotSetUp("No shortcut set", settings)
+            return
+        }
+        if action == .keyCombo, settings.keyComboModifiers == 0 {
+            showNotSetUp("No key combo set", settings)
+            return
+        }
+
         // Never report success for an action that cannot post its keys.
-        if needsAccessibility(action), !AXIsProcessTrusted() {
+        if action.needsAccessibility, !AXIsProcessTrusted() {
             showPermissionNeeded(settings)
             return
         }
@@ -304,8 +341,12 @@ final class GestureController {
                 SystemActions.lockScreen()
             }
         case .sleepDisplay:
-            runCornerAction(symbol: "moon.fill", done: "Sleeping", failed: "Could not sleep", delay: 0.3, settings: settings) {
-                SystemActions.sleepMac()
+            // The HUD stays up through the 1.5 s wait, so one double-tap reads as done.
+            runCornerAction(symbol: "moon.fill", done: "Sleeping", failed: "Could not sleep", minimumHUDDuration: 2, settings: settings) {
+                self.queue.async {
+                    self.sleepWhenPadIsClear(giveUpAt: CACurrentMediaTime() + 10, settings: settings)
+                }
+                return true
             }
         case .screenshot:
             runCornerAction(symbol: "camera.fill", done: "Screenshot", failed: "Could not screenshot", settings: settings) {
@@ -314,7 +355,12 @@ final class GestureController {
         case .shortcut:
             let name = settings.shortcutName
             runCornerAction(symbol: "bolt.fill", done: "Shortcut", failed: "Could not run shortcut", settings: settings) {
-                SystemActions.runShortcut(name)
+                SystemActions.runShortcut(name) {
+                    guard settings.hudEnabled else { return }
+                    DispatchQueue.main.async {
+                        self.hud.showMessage(symbol: "bolt.fill", text: "Could not run shortcut", duration: settings.hudDuration)
+                    }
+                }
             }
         case .keyCombo:
             let keyCode = settings.keyComboKeyCode
@@ -392,6 +438,7 @@ final class GestureController {
         done: String,
         failed: String,
         delay: TimeInterval = 0,
+        minimumHUDDuration: TimeInterval = 0,
         settings: AppSettings,
         _ action: @escaping () -> Bool
     ) {
@@ -400,7 +447,8 @@ final class GestureController {
             // Confirm before the action: Lock and Sleep cut off feedback that follows.
             self.haptics.tick(strength: settings.haptics, atLimit: true)
             if settings.hudEnabled {
-                self.hud.showMessage(symbol: symbol, text: done, duration: settings.hudDuration)
+                let duration = max(settings.hudDuration, minimumHUDDuration)
+                self.hud.showMessage(symbol: symbol, text: done, duration: duration)
             }
             // Lock and Sleep need a beat for the HUD to draw before the screen goes.
             let wait = settings.hudEnabled ? delay : 0
@@ -409,6 +457,31 @@ final class GestureController {
                     self.hud.showMessage(symbol: symbol, text: failed, duration: settings.hudDuration)
                 }
             }
+        }
+    }
+
+    /// A sleep requested right after a touch only reaches dark wake and the
+    /// Mac wakes a second later, so the request waits for 1.5 s with no touch.
+    private func sleepWhenPadIsClear(giveUpAt deadline: Double, settings: AppSettings) {
+        let now = CACurrentMediaTime()
+        if now - lastTouchTime >= 1.5 {
+            if !SystemActions.sleepMac(), settings.hudEnabled {
+                DispatchQueue.main.async { [weak self] in
+                    self?.hud.showMessage(symbol: "moon.fill", text: "Could not sleep", duration: settings.hudDuration)
+                }
+            }
+            return
+        }
+        guard now < deadline else {
+            if settings.hudEnabled {
+                DispatchQueue.main.async { [weak self] in
+                    self?.hud.showMessage(symbol: "moon.fill", text: "Sleep cancelled", duration: settings.hudDuration)
+                }
+            }
+            return
+        }
+        queue.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            self?.sleepWhenPadIsClear(giveUpAt: deadline, settings: settings)
         }
     }
 
@@ -435,16 +508,6 @@ final class GestureController {
         queue.asyncAfter(deadline: .now() + 1.2, execute: work)
     }
 
-    private func needsAccessibility(_ action: CornerAction) -> Bool {
-        switch action {
-        // Mission Control is a Dock notification, not a posted key.
-        case .lock, .keyCombo, .screenshot:
-            return true
-        default:
-            return false
-        }
-    }
-
     private func showPermissionNeeded(_ settings: AppSettings) {
         DispatchQueue.main.async { [weak self] in
             self?.hud.showMessage(
@@ -454,6 +517,15 @@ final class GestureController {
             )
         }
         DispatchQueue.main.async { [weak self] in
+            self?.haptics.tick(strength: settings.haptics, atLimit: true)
+        }
+    }
+
+    /// Like the permission warning, this shows even with the HUD off: it is
+    /// the only sign that the double-tap was read.
+    private func showNotSetUp(_ text: String, _ settings: AppSettings) {
+        DispatchQueue.main.async { [weak self] in
+            self?.hud.showMessage(symbol: "questionmark.circle", text: text, duration: settings.hudDuration)
             self?.haptics.tick(strength: settings.haptics, atLimit: true)
         }
     }
@@ -507,12 +579,8 @@ final class GestureController {
             warmupDistance: engine.warmupDistance
         )
         let step = Int((mapper.quantized(value, steps: keyboardSteps) * Float(keyboardSteps)).rounded())
-        // Pick up: every slide starts at 0, so following at once would drop
-        // the backlight. Wait until the finger reaches the current level.
-        if !keyboardPickedUp {
-            guard step >= keyboardStep else { return }
-            keyboardPickedUp = true
-        }
+        keyboardPickedUp = mapper.keyboardFollows(step: step, currentStep: keyboardStep, pickedUp: keyboardPickedUp)
+        guard keyboardPickedUp else { return }
         if step != keyboardStep {
             let moves = step - keyboardStep
             for _ in 0..<abs(moves) {

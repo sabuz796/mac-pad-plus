@@ -7,14 +7,23 @@ final class PermissionGate: ObservableObject {
 
     private var timer: Timer?
 
+    /// Re-reads the grant now and polls only until it is granted. Callers run
+    /// this again when the person opens Settings or the panel, so a revoke is
+    /// still noticed without polling all day.
     func start() {
         granted = AXIsProcessTrusted()
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+        timer = nil
+        guard !granted else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] timer in
             guard let self else { return }
             let value = AXIsProcessTrusted()
             if value != self.granted {
                 self.granted = value
+            }
+            if value {
+                timer.invalidate()
+                self.timer = nil
             }
         }
     }

@@ -26,6 +26,13 @@ public struct ValueMapper: Sendable {
         min(max(-delta / (1 - edgeWidth - warmupDistance), 0), 1)
     }
 
+    /// Pick-up rule for the backlight slide. Every slide starts at 0, so
+    /// following at once would drop the backlight. The slide follows only
+    /// after the finger's step reaches the current step, then keeps following.
+    public func keyboardFollows(step: Int, currentStep: Int, pickedUp: Bool) -> Bool {
+        pickedUp || step >= currentStep
+    }
+
     public func segment(_ value: Float) -> Int {
         min(max(Int((value * Float(segments)).rounded()), 0), segments)
     }

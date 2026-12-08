@@ -5,7 +5,6 @@ public struct TouchSample: Equatable, Sendable {
         case began = 1
         case moved = 2
         case ended = 3
-        case cancelled = 4
     }
 
     public var id: Int32

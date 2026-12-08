@@ -50,6 +50,15 @@ public enum CornerAction: String, CaseIterable, Codable, Hashable, Sendable {
         }
     }
 
+    /// Actions that post keys, which macOS allows only with Accessibility.
+    /// Mission Control is a Dock notification, not a posted key.
+    public var needsAccessibility: Bool {
+        switch self {
+        case .lock, .keyCombo, .screenshot: return true
+        default: return false
+        }
+    }
+
     public var symbolName: String {
         switch self {
         case .mute: return "speaker.slash.fill"

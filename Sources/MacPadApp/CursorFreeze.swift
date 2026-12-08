@@ -24,7 +24,6 @@ final class CursorFreeze {
     private var cursorHidden = false
     private let lock = NSLock()
     private var frozen = false
-    private(set) var usesEventTap = false
 
     private init() {}
 
@@ -51,9 +50,10 @@ final class CursorFreeze {
 
         self.tap = tap
         self.source = source
-        usesEventTap = true
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        CGEvent.tapEnable(tap: tap, enable: true)
+        // An active tap puts every pointer move on the system through this
+        // app's main thread, so it stays off until a slide freezes the pointer.
+        CGEvent.tapEnable(tap: tap, enable: false)
         return true
     }
 
@@ -77,7 +77,6 @@ final class CursorFreeze {
         }
         tap = nil
         source = nil
-        usesEventTap = false
         lock.lock()
         frozen = false
         lock.unlock()
@@ -102,7 +101,7 @@ final class CursorFreeze {
     }
 
     fileprivate func reEnable() {
-        if let tap {
+        if let tap, isFrozen {
             CGEvent.tapEnable(tap: tap, enable: true)
         }
     }
@@ -112,7 +111,9 @@ final class CursorFreeze {
             guard let point = CGEvent(source: nil)?.location else { return }
             frozenPoint = point
 
-            if !usesEventTap {
+            if let tap {
+                CGEvent.tapEnable(tap: tap, enable: true)
+            } else {
                 CGAssociateMouseAndMouseCursorPosition(0)
             }
 
@@ -130,7 +131,9 @@ final class CursorFreeze {
             showCursorIfNeeded()
             CGWarpMouseCursorPosition(frozenPoint)
 
-            if !usesEventTap {
+            if let tap {
+                CGEvent.tapEnable(tap: tap, enable: false)
+            } else {
                 CGAssociateMouseAndMouseCursorPosition(1)
             }
         }

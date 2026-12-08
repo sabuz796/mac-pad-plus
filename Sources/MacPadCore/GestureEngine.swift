@@ -124,9 +124,11 @@ public final class GestureEngine {
 
                     // Only a newly begun contact completes the pending tap; a
                     // contact that slid into the corner starts its own instead.
+                    // The duplicate guard counts from the first touch-down: a
+                    // real fast double-tap can lift and land again within 80 ms.
                     if let pending = pendingCornerTap,
                        pending.corner == corner,
-                       frame.timestamp - pending.lastSeenTime >= minimumTapGap,
+                       frame.timestamp - pending.beganTime >= minimumTapGap,
                        frame.timestamp - pending.lastSeenTime <= cornerDoubleTapWindow,
                        pending.lastSeenTime - pending.beganTime <= tapDuration,
                        distance(pending.point, point) <= 0.05 {
@@ -182,11 +184,6 @@ public final class GestureEngine {
             let point = CGPoint(x: CGFloat(sample.x), y: CGFloat(sample.y))
             let dx = Float(point.x - tracked.start.x)
             let dy = Float(point.y - tracked.start.y)
-
-            if sample.phase == .cancelled {
-                state = .idle
-                return [.cancelled]
-            }
 
             if sample.phase == .ended {
                 state = .idle

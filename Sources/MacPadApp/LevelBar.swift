@@ -119,16 +119,22 @@ struct RailGlyph: View {
     var body: some View {
         ZStack {
             Capsule().fill(Color.primary.opacity(0.08))
-            HStack(spacing: 0) {
-                if edge == .right {
-                    Spacer(minLength: 0)
+            if edge == .top || edge == .bottom {
+                Capsule().fill(tint).frame(width: 16, height: 4)
+                    .frame(maxHeight: .infinity, alignment: edge == .top ? .top : .bottom)
+                    .padding(.vertical, 4)
+            } else {
+                HStack(spacing: 0) {
+                    if edge == .right {
+                        Spacer(minLength: 0)
+                    }
+                    Capsule().fill(tint).frame(width: 4, height: 12)
+                    if edge == .left {
+                        Spacer(minLength: 0)
+                    }
                 }
-                Capsule().fill(tint).frame(width: 4, height: 12)
-                if edge == .left {
-                    Spacer(minLength: 0)
-                }
+                .padding(.horizontal, 6)
             }
-            .padding(.horizontal, 6)
         }
         .frame(width: 40, height: 18)
         .accessibilityHidden(true)

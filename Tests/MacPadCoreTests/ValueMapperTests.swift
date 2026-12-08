@@ -46,6 +46,16 @@ final class ValueMapperTests: XCTestCase {
         XCTAssertEqual(mapper.keyboardLevel(delta: 0, edgeWidth: 0.05, warmupDistance: 0.05), 0)
     }
 
+    func testKeyboardSlidePicksUpAtCurrentStepThenFollows() {
+        let mapper = ValueMapper()
+        // Current backlight step is 8. A finger below it changes nothing.
+        XCTAssertFalse(mapper.keyboardFollows(step: 3, currentStep: 8, pickedUp: false))
+        // Reaching the current step picks up the slide.
+        XCTAssertTrue(mapper.keyboardFollows(step: 8, currentStep: 8, pickedUp: false))
+        // After pick-up, moving below the old step still follows.
+        XCTAssertTrue(mapper.keyboardFollows(step: 2, currentStep: 8, pickedUp: true))
+    }
+
     func testSegment() {
         let mapper = ValueMapper()
         XCTAssertEqual(mapper.segment(0.52), 8)

@@ -5,6 +5,8 @@ struct TrackpadMapView: View {
     let edgeWidth: Float
     let activeArea: ActiveArea
     let swapSides: Bool
+    let mediaStrip: Bool
+    let keyboardEdge: Bool
 
     private var leftTint: Color {
         swapSides ? Color.primary : Color(nsColor: .systemYellow)
@@ -28,17 +30,18 @@ struct TrackpadMapView: View {
                             .stroke(Color.primary.opacity(0.08), lineWidth: 1)
                     )
 
+                // Keyboard backlight is a light level, so it shares brightness's yellow.
                 Capsule()
-                    .fill(Color.secondary.opacity(0.18))
+                    .fill(keyboardEdge ? Color(nsColor: .systemYellow) : Color.secondary.opacity(0.18))
                     .frame(height: 4)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, keyboardEdge ? cornerInset(proxy.size.width) : 20)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .padding(.top, 8)
 
                 Capsule()
-                    .fill(Color.secondary.opacity(0.18))
+                    .fill(mediaStrip ? Color.accentColor : Color.secondary.opacity(0.18))
                     .frame(height: 4)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, mediaStrip ? cornerInset(proxy.size.width) : 20)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, 8)
 
@@ -74,6 +77,14 @@ struct TrackpadMapView: View {
         .accessibilityLabel("Trackpad edge map")
         .accessibilityValue(
             "Left edge \(swapSides ? "volume" : "brightness"), right edge \(swapSides ? "brightness" : "volume")"
+                + (keyboardEdge ? ", top edge keyboard backlight" : "")
+                + (mediaStrip ? ", bottom edge media" : "")
         )
     }
+
+    /// The corners keep their own zone, so a top or bottom strip stops short of them.
+    private func cornerInset(_ width: CGFloat) -> CGFloat {
+        width * CGFloat(EdgeZone().cornerSize) + 8
+    }
+
 }

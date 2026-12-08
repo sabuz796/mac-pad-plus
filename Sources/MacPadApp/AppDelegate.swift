@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import IOKit
 import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -14,6 +15,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindow: SettingsWindow?
     private var cancellables = Set<AnyCancellable>()
     private var onboardingFinished = false
+    private var wakeObserver: NSObjectProtocol?
+    private var deviceNotifyPort: IONotificationPortRef?
+    private var deviceIterators: [io_iterator_t] = []
+    private var restartWork: DispatchWorkItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -27,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.start()
         model.gestureAvailable = controller.isAvailable
         model.lastError = controller.lastError
+        watchTrackpads()
 
         permission.start()
         model.permissionGranted = permission.granted
@@ -76,9 +82,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.permission.request()
         }
 
-        // A crash can leave the microphone muted.
-        AudioRoutingService.shared.restoreIfNeeded()
-
         typingMonitor = TypingMonitor()
         typingMonitor.onKeyDown = { [weak self] in
             self?.controller.noteTyping()
@@ -98,6 +101,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             onPause: { [weak self] value in
                 self?.controller.setPaused(value)
+                // The gate stops polling after a grant, so recheck for a revoke here.
+                if value {
+                    self?.permission.start()
+                }
             }
         )
         statusItem.show()
@@ -108,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        restartWork?.cancel()
         // The 250 ms save debounce never fires during a quick quit.
         store.flush()
         // A muted mic stays muted after quit: the person chose it.
@@ -122,7 +130,73 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
+    /// The trackpad stops sending frames after sleep, and a pad that connects
+    /// or disconnects changes which one is read. Both restart the source.
+    private func watchTrackpads() {
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.scheduleRestart()
+        }
+
+        guard let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
+        deviceNotifyPort = port
+        CFRunLoopAddSource(
+            CFRunLoopGetMain(),
+            IONotificationPortGetRunLoopSource(port).takeUnretainedValue(),
+            .commonModes
+        )
+
+        let callback: IOServiceMatchingCallback = { context, iterator in
+            // Draining the iterator re-arms the notification.
+            AppDelegate.drain(iterator)
+            guard let context else { return }
+            Unmanaged<AppDelegate>.fromOpaque(context).takeUnretainedValue().scheduleRestart()
+        }
+        // The delegate lives as long as the app, so an unretained pointer is safe.
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        for type in [kIOFirstMatchNotification, kIOTerminatedNotification] {
+            var iterator: io_iterator_t = 0
+            let result = IOServiceAddMatchingNotification(
+                port,
+                type,
+                IOServiceMatching("AppleMultitouchDevice"),
+                callback,
+                context,
+                &iterator
+            )
+            guard result == KERN_SUCCESS else { continue }
+            // The first pass lists the devices that are already there; the
+            // source has just started on them, so no restart is needed.
+            AppDelegate.drain(iterator)
+            deviceIterators.append(iterator)
+        }
+    }
+
+    private static func drain(_ iterator: io_iterator_t) {
+        while case let service = IOIteratorNext(iterator), service != 0 {
+            IOObjectRelease(service)
+        }
+    }
+
+    /// Wake and device changes arrive in bursts, so one restart follows the last.
+    private func scheduleRestart() {
+        restartWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.controller.restart()
+            self.model.gestureAvailable = self.controller.isAvailable
+            self.model.lastError = self.controller.lastError
+        }
+        restartWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+    }
+
     private func showSettings() {
+        // The gate stops polling after a grant, so recheck for a revoke here.
+        permission.start()
         // The login item can change in System Settings while the app runs.
         let loginEnabled = SMAppService.mainApp.status == .enabled
         if store.settings.launchAtLogin != loginEnabled {

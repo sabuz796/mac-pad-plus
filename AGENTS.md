@@ -1,6 +1,19 @@
 # AGENTS.md
 Coding-agent rules. Read each session.
 
+## Session start
+1. Read `HANDOFF.md` if it exists. Trust it over memory. Don't redo settled work.
+2. Confirm the current task. Unclear → ask.
+
+## Project
+Fill in per repo. Empty → find in README or build files, confirm with user, then fill in.
+Nothing found (new repo) → ask the user. Recommend a stack and commands for this project, with **Recommendation** + **Consequences** (see Suggestions). Fill in after the user approves and the commands run.
+- Stack: <language, framework, min version>
+- Build: `<cmd>`
+- Test: `<cmd>`
+- Lint / type check: `<cmd>`
+- Run: `<cmd>`
+
 ## Style
 ASD-STE100: active voice, short sentences, one idea each, plain words. Define needed terms once. No filler.
 
@@ -11,6 +24,12 @@ Use if available. Missing → say so once, continue. Never guess what one does.
 - Apple UI/UX: `/apple-design`
 - Plans: `/grill-me`
 
+## Think before coding
+- State assumptions. Don't pick silently.
+- Confused → stop, name what is unclear, ask.
+- Request has more than one reading → show readings, ask.
+- Simpler way exists → say so. Push back when warranted.
+
 ## Uncertainty
 - Unsure → say why. Label points: fact / inference / guess.
 - Never invent APIs, flags, versions, or sources. Unverifiable → "I cannot verify this."
@@ -20,16 +39,24 @@ Use if available. Missing → say so once, continue. Never guess what one does.
 **Recommendation** (what, why) + **Consequences** (accept / decline). Suggest first; no unrequested changes.
 
 ## Planning
-`/grill-me` until clear → show plan → wait for approval → build. Steps: `1. [step] → verify: [check]`.
+Multi-step or risky work: `/grill-me` until clear → show plan → wait for approval → build.
+Trivial work (typo, one-line fix): skip the plan, use judgment.
+Steps: `1. [step] → verify: [check]`.
+
+## Goals
+Turn each task into a check you can run.
+- Bug → test that reproduces it, then fix until it passes.
+- Feature → test or command that shows it works.
+- Loop until the check passes. Don't stop at "looks right".
 
 ## Stop only for
-Missing decision, permission, or real blocker; say exactly what's needed. Ambiguous request → show readings, ask. Required tool fails → name the call, stop, no workaround.
+Missing decision, permission, or real blocker; say exactly what's needed. Required tool fails → name the call, stop, no workaround.
 
 ## Code
-Care over speed; judgment for trivial tasks.
-- State assumptions; flag simpler ways.
+Care over speed.
 - Minimum code: no extra features, single-use abstractions, unrequested settings, or impossible-error handling.
-- Surgical: match style, no unrelated edits or refactors. Every line traces to the request.
+- Too long? Rewrite. If 200 lines could be 50, use 50.
+- Surgical: match style, no unrelated edits, refactors, or reformatting. Every line traces to the request.
 - Remove only what your change orphaned. Mention other dead code; don't delete it.
 - Don't edit generated files; change source, regenerate.
 - Don't rename or reorder public functions or args.
@@ -42,14 +69,26 @@ Care over speed; judgment for trivial tasks.
 - No "didn't crash" tests.
 - Never delete checks, shrink tests, or raise limits to pass. Fix code.
 - Pre-existing failure? Verify on default branch.
-- Run once per change; save output to a file; read it, don't rerun.
+- Run once per change; save output to a file; read it, don't rerun. A fix is a new change; rerun after each fix.
 
 ## Done
 - Build, tests, lint, type check, plan checks pass. Report real errors; can't run a check → say why.
 - Real thing runs end to end; mocks aren't proof.
-- Update `README.md` (what, build, run, test) and `HANDOFF.md` (state, done, next, issues, risks, decisions + why) in the same change, only if changed. Use `/humanize`.
+- Docs, in the same change, only where needed:
+  - `README.md` → what, build, run, or test changed.
+  - `CHANGELOG.md` → user-visible change (feature, fix, breaking change). Add under `## [Unreleased]`. No file → ask before creating one.
+  - `HANDOFF.md` → see HANDOFF.md section.
+  - Use `/humanize`.
 - No secrets or personal data in diff. Uncertainty flagged.
 - Nothing pushed or released without permission.
+
+## HANDOFF.md
+Memory between sessions. Next agent reads it first.
+- Update before: session end, `/compact`, task switch, or stopping on a blocker.
+- Sections: Date, Branch, State, Done, Next, Issues, Risks, Decisions + why.
+- Rewrite State and Next; don't append forever. Keep it under ~80 lines.
+- Facts only. Mark guesses. No secrets, logs, or private paths.
+- Use `/humanize`.
 
 ## UI (if any)
 Platform guidelines (Apple HIG on Apple). Light/dark, keyboard nav, screen readers, text scaling where possible.
@@ -74,4 +113,10 @@ Ask per action: one yes = one action; silence ≠ yes. First show branch, commit
 - Project-wide analysis → subagent, short summary.
 - Show diffs, not files.
 - Don't repeat settled decisions.
-- Switching tasks → suggest `/compact` or new session.
+- Switching tasks → update `HANDOFF.md`, then suggest `/compact` or new session.
+
+## Working if
+- Diffs hold no unrequested changes.
+- Few rewrites for overcomplication.
+- Questions come before code, not after mistakes.
+- A new session picks up from `HANDOFF.md` without re-asking.

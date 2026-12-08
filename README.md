@@ -9,9 +9,10 @@ Status: working prototype. Edge sliders, the HUD, haptics, pointer freeze, the t
 - Slide the left edge up or down to change the brightness of the built-in display. This works even when an external display is the main one.
 - Slide the right edge up or down to change volume.
 - Pull down from the top edge to set the keyboard backlight. The distance from the edge is the level: 0 at the edge, full at the bottom. The level does not change until your finger reaches the current level, so a slide never drops it to 0 first.
-- Double-tap a corner to run the action you assign to it. Nine are built in: Mute, Toggle mic, Next output, Play/Pause, Next track, Previous track, Mission Control, Screen saver, and Screenshot. You can also assign Lock screen, Sleep Mac, Shortcut, or Key combo. Top-right mutes by default.
+- Double-tap a corner to run the action you assign to it. Nine are built in: Mute, Toggle mic, Next output, Play/Pause, Next track, Previous track, Mission Control, Screen saver, and Screenshot. You can also assign Lock screen, Sleep Mac, Shortcut, or Key combo. Top-right mutes by default. A corner with no action, or a Shortcut or Key combo that is not set up, shows a short message instead of doing nothing.
 - Watch a short animation of the corner double-tap in Settings and in onboarding.
-- Swipe the bottom middle to skip tracks. On YouTube in Firefox, Safari, Chrome or Brave, the swipe skips 10 seconds instead when the browser is in front. Double-tap it to play or pause.
+- Swipe the bottom middle to skip tracks. On YouTube in Firefox, Safari, Chrome or Brave, the swipe skips 10 seconds instead when the browser is in front. Double-tap it to play or pause. The Edges page in Settings shows the strip on the trackpad map and has its switch under Bottom edge.
+- Pick corner actions on the Corners page by clicking a corner of the pad drawing, or with the list below it.
 - See a HUD message for Next, Previous, Play/Pause, Muted, and Unmuted.
 - Hold Shift-Option for fine steps.
 - See a native-style HUD on the screen with the pointer.
@@ -77,12 +78,12 @@ The Feedback settings page has a “Test haptics” button. It fires one tick wi
 ## Test
 
 ```sh
-swift test --disable-sandbox
+swift test
 ```
 
-`--disable-sandbox` is needed in this session because the outer sandbox blocks SwiftPM's own manifest sandbox. On a normal machine, `swift test` should work.
+If SwiftPM fails because it is already running inside a sandbox, add `--disable-sandbox`.
 
-The package has 50 unit tests for the gesture state machine, edge zones, value mapping, and settings.
+The package has unit tests for the gesture state machine, edge zones, value mapping, and settings.
 
 There is also a runtime self-test:
 
@@ -114,7 +115,7 @@ The app reads one key combo, and only when you record it for a Key combo action.
 Sources/MacPadCore/   pure Swift gesture engine, edge zones, value mapping, settings
 Sources/MacPadApp/    AppKit shell, SwiftUI views, private framework bridges
 Tests/                 unit tests for the core
-Scripts/               build, icon, and spike scripts
+Scripts/               build, icon, and probe scripts
 ```
 
 The hot path is event driven. It reads a contact frame, updates a small state machine, writes the system level only when the quantized value changes, and updates the HUD with that same value. The HUD, the menu panel, and onboarding show the same percent. The HUD uses Core Animation layers, not SwiftUI layout.
@@ -126,23 +127,23 @@ The hot path is event driven. It reads a contact frame, updates a small state ma
 - Per-app profiles are not implemented.
 - The keyboard backlight edge reads its level through a private framework and writes by posting the system brightness keys.
 - Lock screen, Key combo, Screenshot, and the keyboard backlight need Accessibility. Without it they show "Enable Accessibility" and nothing runs.
-- Toggle mic uses CoreAudio. A normal quit leaves the mic as you set it. After a crash, the next launch restores the old mute or volume state, so a crash cannot leave the microphone silent. If the input device has no mute property, it sets the input volume to zero instead. It restores the mic that it muted, even after the default input changes.
+- Toggle mic uses CoreAudio. Quitting or a crash leaves the mic as you set it; the app never turns a mic back on by itself. If the input device has no mute property, it sets the input volume to zero instead.
 - Next output cycles the default output device. Virtual and aggregate devices are included.
 - A Shortcut action needs the Shortcuts app. A Key combo action and the Screenshot action need Accessibility. The key combo needs at least one modifier and rejects Command-Q and Command-W.
-- External display brightness is not implemented.
+- External display brightness is not implemented. On a Mac with no built-in display, the left edge may show the level moving while the screen does not change.
 - Corner mute and the media strip are tested with a real player. The HUD shows that the command was sent. Some players may ignore next or previous.
 - Magic Trackpad haptics are not tested.
 - Haptics work while MacPad+ is front. Background haptics were not clearly verified.
 - Cursor freeze has a 1.2 second watchdog. If the app misses the end of a slide, it releases the pointer and shows it again.
-- The trackpad source is not restarted after sleep. The restart crashed inside the private framework. If the edges stop after wake, relaunch the app.
+- The app restarts the trackpad source 1 second after wake, and when a trackpad connects or disconnects. Connecting or removing a Magic Trackpad is not tested.
 - An ad-hoc build loses the Accessibility grant after every rebuild, and the typing guard stops until you grant it again. Sign with the `MacPad Dev` certificate to keep the grant (see Build).
 - The typing guard waits 0.8 seconds after the last key press. A slide must also move at least 5 percent of the edge while held for at least 60 ms. Taps, press-drumming, and palm drift never reach that gate.
 - The typing guard cannot see typing in password fields, or in Terminal with Secure Keyboard Entry on. macOS hides those key presses from other apps. The menu shows "Needs Accessibility" on the typing guard row when the grant is missing.
 - A corner double-tap needs the first tap to be short, under 0.3 seconds. A long rest in a corner followed by a tap does not fire. A third tap in a row fires nothing; the pairs are first-and-second, then third-and-fourth.
 - Palm-heel contacts are rejected at touch-down: narrow and long ellipses (short axis under 6.5 and long axis over 9.2 sensor units), as calibrated on this trackpad.
-- Only the main trackpad device is read. The Touch Bar device is ignored, so typing near it cannot change a level.
+- Only one trackpad is read: the one with the larger surface. With a Magic Trackpad connected to a MacBook, the built-in trackpad's edges do nothing. The Touch Bar device is ignored, so typing near it cannot change a level.
 - Lock screen sends Control-Command-Q, so it needs Accessibility.
-- Sleep Mac calls `pmset sleepnow`. The whole Mac sleeps, so audio stops and the corner does not respond until you wake it.
+- Sleep Mac asks the system to sleep the way the Apple menu does. It waits until your finger has been off the pad for 1.5 seconds, because a touch right before sleep wakes the Mac again. macOS may ask once whether MacPad+ can control loginwindow. The whole Mac sleeps, so audio stops and the corner does not respond until you wake it.
 - The bottom corners use the outer 8% of the bottom edge, so the media strip is a little shorter on each side.
 
 ## License

@@ -45,7 +45,10 @@ enum SystemActions {
     }
 
     static func sleepMac() -> Bool {
-        run("/usr/bin/pmset", ["sleepnow"])
+        // The Apple menu path: loginwindow reaches real sleep even right after
+        // a touch, where pmset only reaches dark wake. pmset stays as fallback
+        // in case the Apple event is refused.
+        run("/bin/sh", ["-c", "/usr/bin/osascript -e 'tell application \"loginwindow\" to «event aevtslep»' || /usr/bin/pmset sleepnow"])
     }
 
     static func screenSaver() -> Bool {
@@ -61,11 +64,13 @@ enum SystemActions {
         )
     }
 
-    static func runShortcut(_ name: String) -> Bool {
+    /// `onFailure` runs when the shortcut is missing or fails; launching the
+    /// tool alone does not mean the shortcut ran.
+    static func runShortcut(_ name: String, onFailure: @escaping () -> Void) -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         // A leading dash would be read as an option by the shortcuts tool.
         guard !trimmed.isEmpty, !trimmed.hasPrefix("-") else { return false }
-        return run("/usr/bin/shortcuts", ["run", trimmed])
+        return run("/usr/bin/shortcuts", ["run", trimmed], onFailure: onFailure)
     }
 
     static func postKeyCombo(keyCode: Int, modifiers: UInt) -> Bool {
@@ -101,11 +106,14 @@ enum SystemActions {
         return true
     }
 
-    private static func run(_ path: String, _ arguments: [String]) -> Bool {
+    private static func run(_ path: String, _ arguments: [String], onFailure: (() -> Void)? = nil) -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
         process.terminationHandler = { finished in
+            if finished.terminationStatus != 0 {
+                onFailure?()
+            }
             lock.lock()
             running.removeAll { $0 === finished }
             lock.unlock()

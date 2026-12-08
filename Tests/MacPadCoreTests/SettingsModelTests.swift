@@ -53,4 +53,11 @@ final class SettingsModelTests: XCTestCase {
         let decoded = try JSONDecoder().decode([CornerAction].self, from: data)
         XCTAssertEqual(decoded.map(\.rawValue), CornerAction.allCases.map(\.rawValue))
     }
+
+    // The Corners page and the gesture controller both read this list, so a
+    // new key-posting action must be added here on purpose.
+    func testOnlyKeyPostingActionsNeedAccessibility() {
+        let needing = CornerAction.allCases.filter(\.needsAccessibility)
+        XCTAssertEqual(Set(needing), [.lock, .screenshot, .keyCombo])
+    }
 }

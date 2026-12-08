@@ -11,7 +11,13 @@ final class VolumeService {
 
     func set(_ value: Float) {
         guard let device = defaultOutputDevice() else { return }
-        _ = setVolumeScalar(device: device, value: min(max(value, 0), 1))
+        let value = min(max(value, 0), 1)
+        _ = setVolumeScalar(device: device, value: value)
+        // A muted device ignores the new level. Unmute it, as the volume keys
+        // do, so the level the HUD shows is the level the user hears.
+        if value > 0.001, mute(device: device) == true {
+            _ = setMute(device: device, muted: false)
+        }
     }
 
     func isMuted() -> Bool {
@@ -128,7 +134,10 @@ final class VolumeService {
     }
 
     private func setMute(device: AudioDeviceID, muted: Bool) -> Bool {
-        for element in elements() {
+        // Same rule as setVolumeScalar: a device with per-channel mute only
+        // needs every channel written, or one channel stays live.
+        var wroteAny = false
+        for (index, element) in elements().enumerated() {
             var address = AudioObjectPropertyAddress(
                 mSelector: kAudioDevicePropertyMute,
                 mScope: kAudioDevicePropertyScopeOutput,
@@ -143,9 +152,12 @@ final class VolumeService {
                 UInt32(MemoryLayout<UInt32>.size),
                 &value
             ) == noErr {
-                return true
+                if index == 0 {
+                    return true
+                }
+                wroteAny = true
             }
         }
-        return false
+        return wroteAny
     }
 }

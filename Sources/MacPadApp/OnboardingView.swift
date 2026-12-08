@@ -96,7 +96,7 @@ struct OnboardingView: View {
 
     private var welcome: some View {
         VStack(spacing: 22) {
-            Text("Your trackpad has four more controls.")
+            Text("Slide the edges")
                 .font(.system(size: 28, weight: .semibold, design: .rounded))
                 .multilineTextAlignment(.center)
 
@@ -119,14 +119,15 @@ struct OnboardingView: View {
                 .foregroundStyle(permission.granted ? appleGreen : warningOrange)
                 .accessibilityHidden(true)
 
-            Text(permission.granted ? "Access granted." : "MacPad+ needs Accessibility access.")
+            Text(permission.granted ? "Access granted" : "MacPad+ needs Accessibility access")
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
                 .multilineTextAlignment(.center)
 
-            Text("MacPad+ needs this permission for the typing guard, media keys, Lock screen, Key combo, and keeping the pointer still while you slide. It reads trackpad touches without this permission. It reads a key combo only when you record one for the Key combo action. It does not look at your screen.")
+            Text("It powers the typing guard, media keys, pointer freeze, and some corner actions.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 500)
+                .frame(maxWidth: 440)
+                .fixedSize(horizontal: false, vertical: true)
 
             if permission.granted {
                 Label("You can change this later in System Settings.", systemImage: "checkmark.circle")
@@ -142,12 +143,20 @@ struct OnboardingView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
+
+            // The privacy promise stays, as one quiet line under the action.
+            Text("Edge slides work without it. MacPad+ reads a key combo only when you record one, and never looks at your screen.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 440)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var testPage: some View {
         VStack(spacing: 18) {
-            Text("Try the edges.")
+            Text("Try it now")
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
 
             Text("Slide one finger up or down the left edge. Then try the right edge. Swipe the bottom middle to skip a track, or double-tap it to play or pause.")
@@ -187,7 +196,7 @@ struct OnboardingView: View {
 
     private var cornersPage: some View {
         VStack(spacing: 18) {
-            Text("Four more controls.")
+            Text("Double-tap the corners")
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
 
             CornerTutorialView()
@@ -207,7 +216,7 @@ struct OnboardingView: View {
                 .foregroundStyle(appleGreen)
                 .accessibilityHidden(true)
 
-            Text("You're set.")
+            Text("You're set")
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
 
             Text("MacPad+ lives in the menu bar. Click the icon to see levels, change settings, or quit.")
@@ -245,22 +254,22 @@ private struct TrackpadDemoView: View {
                     )
 
                 Capsule()
-                    .fill(Color.orange.opacity(0.85))
+                    .fill(Color(nsColor: .systemYellow).opacity(0.85))
                     .frame(width: 6, height: proxy.size.height * 0.7)
                     .position(x: 18, y: proxy.size.height / 2)
 
                 Capsule()
-                    .fill(Color.blue.opacity(0.85))
+                    .fill(Color.primary.opacity(0.85))
                     .frame(width: 6, height: proxy.size.height * 0.7)
                     .position(x: proxy.size.width - 18, y: proxy.size.height / 2)
 
                 Circle()
-                    .fill(Color.orange)
+                    .fill(Color(nsColor: .systemYellow))
                     .frame(width: 18, height: 18)
                     .position(x: 18, y: proxy.size.height * leftY)
 
                 Circle()
-                    .fill(Color.blue)
+                    .fill(Color.primary)
                     .frame(width: 18, height: 18)
                     .position(x: proxy.size.width - 18, y: proxy.size.height * rightY)
             }

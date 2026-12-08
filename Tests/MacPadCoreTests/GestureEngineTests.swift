@@ -248,6 +248,20 @@ final class GestureEngineTests: XCTestCase {
         }
     }
 
+    // Frame times recorded from a real fast double-tap: the lift-to-touch gap
+    // is 80 ms, the same as the minimum gap, and the pair used to be missed.
+    func testFastRealCornerDoubleTapFires() {
+        let engine = GestureEngine()
+        _ = engine.process(frame: frame([(2, .began, 0.02, 0.99, 7.6, 9.3)], at: 70.742), fine: false, edges: zone)
+        _ = engine.process(frame: frame([(2, .moved, 0.02, 0.99, 7.6, 9.3)], at: 70.806), fine: false, edges: zone)
+        _ = engine.process(frame: frame([(2, .moved, 0.02, 0.99, 0, 0)], at: 70.822), fine: false, edges: zone)
+        _ = engine.process(frame: frame([(2, .ended, 0.02, 0.99, 0, 0)], at: 70.830), fine: false, edges: zone)
+        XCTAssertEqual(
+            engine.process(frame: frame([(2, .began, 0.02, 0.96, 7.7, 11.7)], at: 70.902), fine: false, edges: zone),
+            [.cornerDoubleTap(.topLeft)]
+        )
+    }
+
     func testCornerDuplicateContactIsNotADoubleTap() {
         let engine = GestureEngine()
         XCTAssertEqual(

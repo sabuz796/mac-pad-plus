@@ -125,7 +125,9 @@ struct SettingsView: View {
                 TrackpadMapView(
                     edgeWidth: store.settings.edgeWidth,
                     activeArea: store.settings.activeArea,
-                    swapSides: store.settings.swapSides
+                    swapSides: store.settings.swapSides,
+                    mediaStrip: store.settings.mediaStripEnabled,
+                    keyboardEdge: keyboardEdgeOn
                 )
 
                 HStack(spacing: 14) {
@@ -136,6 +138,18 @@ struct SettingsView: View {
                     HStack(spacing: 5) {
                         RailGlyph(edge: .right, tint: .primary)
                         Text(store.settings.swapSides ? "Brightness" : "Volume")
+                    }
+                    if keyboardEdgeOn {
+                        HStack(spacing: 5) {
+                            RailGlyph(edge: .top, tint: Color(nsColor: .systemYellow))
+                            Text("Keyboard")
+                        }
+                    }
+                    if store.settings.mediaStripEnabled {
+                        HStack(spacing: 5) {
+                            RailGlyph(edge: .bottom, tint: .accentColor)
+                            Text("Media")
+                        }
                     }
                 }
                 .font(.caption)
@@ -150,10 +164,10 @@ struct SettingsView: View {
                     Slider(
                         value: Binding(
                             get: { Double(store.settings.edgeWidth) },
-                            set: { store.settings.edgeWidth = Float($0) }
+                            // Rounded here, not with step:, which draws a tick per step.
+                            set: { store.settings.edgeWidth = Float(($0 * 100).rounded() / 100) }
                         ),
-                        in: 0.03...0.15,
-                        step: 0.01
+                        in: 0.03...0.15
                     )
                     .labelsHidden()
 
@@ -202,11 +216,25 @@ struct SettingsView: View {
                     isOn: $store.settings.keyboardEdgeEnabled
                 )
             }
+        }
+
+        Section("Bottom edge") {
             toggleRow(
                 "Media strip",
-                detail: "Bottom middle: swipe to skip a track (10 s on YouTube), double-tap to play or pause.",
+                detail: "Swipe the bottom middle for the next or previous track, or to skip 10 s on YouTube. Double-tap it to play or pause.",
                 isOn: $store.settings.mediaStripEnabled
             )
+        }
+    }
+
+    private var keyboardEdgeOn: Bool {
+        model.keyboardAvailable && store.settings.keyboardEdgeEnabled
+    }
+
+    /// The assigned actions that cannot run until Accessibility is on.
+    private var accessibilityActions: [CornerAction] {
+        CornerAction.allCases.filter {
+            $0.needsAccessibility && store.settings.cornerActions.values.contains($0)
         }
     }
 
@@ -222,14 +250,12 @@ struct SettingsView: View {
         guard let action else { return nil }
         switch action {
         case .mute: return "Toggles the system mute."
-        case .lock: return "Needs Accessibility."
         case .sleepDisplay: return "Sleeps the whole Mac."
-        case .screenshot: return "Needs Accessibility."
         case .shortcut: return "Needs the Shortcuts app."
-        case .keyCombo: return "Needs Accessibility."
+        case .keyCombo: return "Sends the recorded keys."
         case .muteMicrophone: return "Toggles the input device mute."
         case .nextOutput: return "Switches the default output device."
-        case .missionControl, .screenSaver, .playPause, .nextTrack, .previousTrack: return nil
+        case .lock, .screenshot, .missionControl, .screenSaver, .playPause, .nextTrack, .previousTrack: return nil
         }
     }
 
@@ -239,16 +265,23 @@ struct SettingsView: View {
     private var corners: some View {
         Section {
             VStack(spacing: 8) {
-                CornerTutorialView(
-                    action: store.settings.cornerActions[Corner.topRight.rawValue] ?? .mute
-                )
-                .frame(width: 380, height: 150)
+                CornerPadView(actions: $store.settings.cornerActions)
+                    .frame(width: 400, height: 170)
 
-                Text("Double-tap any corner to run its action.")
+                Text("Click a corner to choose its action. Double-tap that corner on the trackpad to run it.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
+        }
+
+        // One notice for the page instead of a line under each corner.
+        if !model.permissionGranted, !accessibilityActions.isEmpty {
+            Section {
+                Label("\(ListFormatter.localizedString(byJoining: accessibilityActions.map(\.displayName))) \(accessibilityActions.count == 1 ? "needs" : "need") Accessibility. Turn it on in System Settings > Privacy & Security > Accessibility.", systemImage: "hand.raised.fill")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
         }
 
         Section("Corner actions") {
@@ -326,7 +359,13 @@ struct SettingsView: View {
             )
             LabeledContent("Hide after") {
                 HStack(spacing: 10) {
-                    Slider(value: $store.settings.hudDuration, in: 0.4...2.0, step: 0.1)
+                    Slider(
+                        value: Binding(
+                            get: { store.settings.hudDuration },
+                            set: { store.settings.hudDuration = ($0 * 10).rounded() / 10 }
+                        ),
+                        in: 0.4...2.0
+                    )
                         .labelsHidden()
                     Text("\(String(format: "%.1f", store.settings.hudDuration)) s")
                         .monospacedDigit()
@@ -346,17 +385,16 @@ struct SettingsView: View {
                     )
                 } label: {
                     Label("Test haptics", systemImage: "waveform.path.ecg")
-                        .frame(maxWidth: .infinity)
                 }
 
                 Button {
                     PointerFreezeTester.shared.run()
                 } label: {
                     Label("Pointer freeze (3 s)", systemImage: "cursorarrow.rays")
-                        .frame(maxWidth: .infinity)
                 }
+
+                Spacer(minLength: 0)
             }
-            .buttonStyle(.bordered)
         }
     }
 }
