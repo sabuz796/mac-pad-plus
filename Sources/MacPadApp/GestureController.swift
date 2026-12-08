@@ -282,6 +282,8 @@ final class GestureController {
             let forward = direction == .next
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
+                // Lights the bottom bar and the onboarding check.
+                self.model.lastGestureEdge = .bottom
                 // YouTube in a browser seeks 10 s; anything else changes track.
                 let skipped = self.browserSkip.skip(forward: forward)
                 if settings.hudEnabled {
@@ -308,6 +310,7 @@ final class GestureController {
             guard settings.mediaStripEnabled else { return }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
+                self.model.lastGestureEdge = .bottom
                 if settings.hudEnabled {
                     self.hud.showMessage(
                         symbol: "playpause.fill",

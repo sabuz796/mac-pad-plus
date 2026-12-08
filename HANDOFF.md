@@ -8,7 +8,7 @@
 
 ## State
 - MacPad+ 0.1.0 (build 1) is a working prototype. It builds and passes 59 unit tests.
-- This branch builds UI direction B, "Live Trackpad": the panel shows a live map of the trackpad (`LiveTrackpadView`), one setup card replaces two warnings, the HUD can show beside the slid edge (`HUDPosition`, Bottom by default), and Settings has three panes: General, Trackpad (clickable map with an inspector), Feedback.
+- This branch builds UI direction B, "Live Trackpad": the panel shows a live map of the trackpad (`LiveTrackpadView`), one setup card replaces two warnings, a Gestures list leads the Trackpad page and the map labels the Keyboard and Media bars, the HUD can show beside the slid edge (`HUDPosition`, Bottom by default), and Settings has three panes: General, Trackpad (clickable map with an inspector), Feedback.
 - Two polish passes and three review rounds by an Opus judge are done and answered (`.100x/`, not in git). Not yet tested by hand on a real trackpad: that is the release gate.
 
 ## Done
@@ -40,8 +40,8 @@
 - Force-killing the app while its panel is open once wedged the menu bar until logout. `build.sh --install` quits gracefully and copies over the bundle.
 - `SegmentPicker` buttons take keyboard focus only with Keyboard navigation turned on in System Settings.
 - Gestures pause while the menu panel is open, so the live edge highlight shows only on the onboarding Try it page.
-- Deferred UI ideas (owner's call): drag a rail in the panel to set a level; merge welcome and Try it; per-pane Settings heights; keyboard level in the top bar; corner flash; strip and corner marks on Try it.
-- Off-screen shots (`--panel-shot`, `--settings-shot`, `--hud-shot`) read the saved settings and a fresh model, so they never show the keyboard bar or a live flash.
+- Deferred UI ideas (owner's call): drag a rail in the panel to set a level; merge welcome and Try it; per-pane Settings heights; keyboard level in the top bar; corner flash; corner marks on Try it.
+- Off-screen shots (`--panel-shot`, `--settings-shot`, `--onboarding-shot`) read the saved settings, a fresh model and this Mac's keyboard light, so they never show a live flash.
 
 ## Risks
 - Private frameworks (`MultitouchSupport`, `DisplayServices`, `MediaRemote`, `CoreBrightness`, `CoreDock`) can change in any macOS update. Each symbol is looked up at run time, so a missing one disables a feature instead of crashing (inference for the actuator call, whose signature comes from community headers).

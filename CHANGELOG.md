@@ -8,6 +8,9 @@ All notable changes to MacPad+ are listed here.
 - The menu panel shows a map of your trackpad. The side rails show the brightness and volume levels.
 - The HUD can appear beside the edge you slide. Choose Bottom or Beside the edge in Settings > Feedback. Bottom is the default.
 - The panel shows "Muted" when the Mac is muted.
+- The Trackpad page in Settings starts with a Gestures list: left and right edge, top middle (keyboard light) and bottom middle (media), with what each does and the switches for the top and bottom ones.
+- The trackpad map labels the top bar "Keyboard" and the bottom bar "Media". A bar that is off stays on the map, dimmed, with "Off".
+- Onboarding names all four gestures. "Try it now" also checks the keyboard light and the media strip.
 
 ### Changed
 - One setup card replaces the two warning cards in the panel. It shows the two setup steps and one button for the step that is not done.

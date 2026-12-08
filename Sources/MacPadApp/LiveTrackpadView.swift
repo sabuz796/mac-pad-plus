@@ -42,13 +42,12 @@ struct LiveTrackpadView: View {
                 sideRail(.left, size: size)
                 sideRail(.right, size: size)
 
-                // In Settings a bar shows while off, so it can be picked and turned on.
-                if model.keyboardAvailable, keyboardOn || isEditing {
+                // A bar shows while off too, dimmed, so the gesture is never
+                // hidden. A Mac with no keyboard light has no top bar.
+                if model.keyboardAvailable {
                     edgeBar(.top, on: keyboardOn, size: size)
                 }
-                if settings.mediaStripEnabled || isEditing {
-                    edgeBar(.bottom, on: settings.mediaStripEnabled, size: size)
-                }
+                edgeBar(.bottom, on: settings.mediaStripEnabled, size: size)
 
                 // Corners only in Settings: on the panel a Mute glyph read as
                 // "sound is muted" next to the volume readout.
@@ -104,15 +103,29 @@ struct LiveTrackpadView: View {
         let label = edge == .top ? "Top edge, keyboard backlight" : "Bottom edge, media strip"
         // The media strip is a zone, not a level, so it is short and quiet.
         let width = size.width * (edge == .top ? 0.56 : 0.36)
-        return pick(.edge(edge), label: label + (on ? "" : ", off")) {
-            Capsule()
-                .fill(on ? Color.secondary : Color.primary.opacity(0.12))
-                .frame(width: width, height: 4)
-                .overlay(ring(on: isSelected(.edge(edge)), radius: 5))
-                .shadow(color: Color.accentColor.opacity(live ? 0.9 : 0), radius: 6)
-                .frame(width: width, height: 22)
+        return ZStack {
+            pick(.edge(edge), label: label + (on ? "" : ", off")) {
+                Capsule()
+                    .fill(on ? Color.secondary : Color.primary.opacity(0.12))
+                    .frame(width: width, height: 4)
+                    .overlay(ring(on: isSelected(.edge(edge)), radius: 5))
+                    .shadow(color: Color.accentColor.opacity(live ? 0.9 : 0), radius: 6)
+                    .frame(width: width, height: 22)
+            }
+            .position(x: size.width / 2, y: edge == .top ? 10.5 : size.height - 10.5)
+
+            // The bar alone did not say what it does.
+            Label(
+                (edge == .top ? "Keyboard" : "Media") + (on ? "" : " · Off"),
+                systemImage: edge == .top ? "keyboard" : "playpause.fill"
+            )
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(.secondary)
+            .opacity(on ? 1 : 0.6)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+            .position(x: size.width / 2, y: edge == .top ? 27 : size.height - 27)
         }
-        .position(x: size.width / 2, y: edge == .top ? 10.5 : size.height - 10.5)
     }
 
     private func cornerDot(_ corner: Corner, size: CGSize) -> some View {
@@ -223,12 +236,10 @@ struct LiveTrackpadView: View {
             "\(settings.swapSides ? "Right" : "Left") edge brightness, \(brightness) percent",
             "\(settings.swapSides ? "Left" : "Right") edge volume, \(model.volumeMuted ? "muted" : "\(volume) percent")"
         ]
-        if keyboardOn {
-            parts.append("Top edge keyboard backlight")
+        if model.keyboardAvailable {
+            parts.append("Top edge keyboard light, \(keyboardOn ? "on" : "off")")
         }
-        if settings.mediaStripEnabled {
-            parts.append("Bottom edge media strip")
-        }
+        parts.append("Bottom edge media, \(settings.mediaStripEnabled ? "on" : "off")")
         for corner in Corner.allCases {
             if let action = settings.cornerActions[corner.rawValue] {
                 parts.append("\(corner.displayName) corner \(action.displayName)")

@@ -67,6 +67,36 @@ struct SettingsView: View {
         .tint(appleGreen)
     }
 
+    /// A gesture with its symbol. With isOn it has a switch; without, it is always on.
+    @ViewBuilder
+    private func gestureRow(_ symbol: String, _ title: String, detail: String, isOn: Binding<Bool>? = nil) -> some View {
+        let label = HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .foregroundStyle(symbol == "sun.max.fill" ? Color(nsColor: .systemYellow) : Color.primary)
+                .frame(width: 20)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        if let isOn {
+            Toggle(isOn: isOn) { label }
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .tint(appleGreen)
+        } else {
+            LabeledContent {
+                Text("Always on").foregroundStyle(.secondary)
+            } label: {
+                label
+            }
+        }
+    }
+
     // MARK: General
 
     @ViewBuilder
@@ -119,6 +149,34 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var trackpad: some View {
+        // The four gestures come first, so the top and bottom ones are seen
+        // without finding their thin bars on the map.
+        Section("Gestures") {
+            ForEach(["Left", "Right"], id: \.self) { side in
+                let brightness = (side == "Left") != store.settings.swapSides
+                gestureRow(
+                    brightness ? "sun.max.fill" : "speaker.wave.2.fill",
+                    "\(side) edge · \(brightness ? "Brightness" : "Volume")",
+                    detail: "Slide up or down."
+                )
+            }
+            gestureRow(
+                "keyboard",
+                "Top middle · Keyboard light",
+                detail: model.keyboardAvailable
+                    ? "Pull down from the top. The lower your finger, the brighter the keys. Needs Accessibility."
+                    : "This Mac has no keyboard light.",
+                isOn: $store.settings.keyboardEdgeEnabled
+            )
+            .disabled(!model.keyboardAvailable)
+            gestureRow(
+                "playpause.fill",
+                "Bottom middle · Media",
+                detail: "Swipe for the next or previous track, or to skip 10 s on YouTube. Double-tap to play or pause.",
+                isOn: $store.settings.mediaStripEnabled
+            )
+        }
+
         Section {
             VStack(spacing: 8) {
                 LiveTrackpadView(model: model, settings: store.settings, selection: $selection)
@@ -133,22 +191,9 @@ struct SettingsView: View {
         }
 
         switch selection {
-        case .edge(.top):
-            Section("Top edge") {
-                toggleRow(
-                    "Keyboard backlight",
-                    detail: "Pull down from the top edge. The distance from the edge sets the level.",
-                    isOn: $store.settings.keyboardEdgeEnabled
-                )
-            }
-        case .edge(.bottom):
-            Section("Bottom edge") {
-                toggleRow(
-                    "Media strip",
-                    detail: "Swipe the bottom middle for the next or previous track, or to skip 10 s on YouTube. Double-tap it to play or pause.",
-                    isOn: $store.settings.mediaStripEnabled
-                )
-            }
+        case .edge(.top), .edge(.bottom):
+            // Their switches are in the Gestures list above.
+            EmptyView()
         case .corner(let corner):
             cornerInspector(corner)
         default:

@@ -10,7 +10,7 @@ struct OnboardingView: View {
     let onSkip: () -> Void
 
     @State private var page = 0
-    /// The side edges slid on the Try it page. A check stays once earned.
+    /// The edges used on the Try it page. A check stays once earned.
     @State private var triedEdges: Set<MacPadCore.Edge> = []
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -106,12 +106,35 @@ struct OnboardingView: View {
                 .frame(width: 340, height: 200)
                 .accessibilityHidden(true)
 
-            Text("Slide the left edge for brightness. Slide the right edge for volume. The middle of the trackpad works exactly as before.")
+            Grid(alignment: .leading, horizontalSpacing: 28, verticalSpacing: 6) {
+                GridRow {
+                    legend("sun.max.fill", "Left edge: brightness", yellow: true)
+                    legend("speaker.wave.2.fill", "Right edge: volume")
+                }
+                GridRow {
+                    if model.keyboardAvailable {
+                        legend("keyboard", "Top middle: keyboard light")
+                    }
+                    legend("playpause.fill", "Bottom middle: media")
+                }
+            }
+
+            Text("The middle of the trackpad works exactly as before.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 500)
         }
+    }
+
+    private func legend(_ symbol: String, _ text: String, yellow: Bool = false) -> some View {
+        Label {
+            Text(text).foregroundStyle(.secondary)
+        } icon: {
+            Image(systemName: symbol)
+                .foregroundStyle(yellow ? Color(nsColor: .systemYellow) : Color.primary)
+        }
+        .font(.callout)
     }
 
     private var permissionPage: some View {
@@ -161,7 +184,9 @@ struct OnboardingView: View {
             Text("Try it now")
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
 
-            Text("Slide one finger up or down the left edge. Then try the right edge. Swipe the bottom middle to skip a track, or double-tap it to play or pause.")
+            Text(model.keyboardAvailable
+                ? "Slide one finger up or down each side edge. Pull down from the top middle for the keyboard light. Swipe the bottom middle to skip, or double-tap it to play or pause."
+                : "Slide one finger up or down each side edge. Swipe the bottom middle to skip, or double-tap it to play or pause.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -172,6 +197,10 @@ struct OnboardingView: View {
             HStack(spacing: 18) {
                 edgeCheck("Left edge", done: triedEdges.contains(.left))
                 edgeCheck("Right edge", done: triedEdges.contains(.right))
+                if model.keyboardAvailable {
+                    edgeCheck("Keyboard light", done: triedEdges.contains(.top))
+                }
+                edgeCheck("Media", done: triedEdges.contains(.bottom))
             }
 
             // An error only when the trackpad really cannot be read. The line

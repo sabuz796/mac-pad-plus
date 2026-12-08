@@ -67,7 +67,7 @@ enum SelfTest {
         _ = NSApplication.shared
 
         let store = SettingsStore()
-        let model = AppModel()
+        let model = shotModel()
         let view = SettingsView(
             store: store,
             model: model,
@@ -110,7 +110,7 @@ enum SelfTest {
     static func panelShot(to path: String) -> Int32 {
         _ = NSApplication.shared
 
-        let model = AppModel()
+        let model = shotModel()
         let view = MenuBarView(
             model: model,
             store: SettingsStore(),
@@ -152,11 +152,18 @@ enum SelfTest {
         }
     }
 
+    /// The keyboard light parts show only where this Mac has one, as in the app.
+    private static func shotModel() -> AppModel {
+        let model = AppModel()
+        model.keyboardAvailable = KeyboardBacklightService().isAvailable
+        return model
+    }
+
     static func onboardingShot(to path: String, page: Int) -> Int32 {
         _ = NSApplication.shared
 
         let view = OnboardingView(
-            model: AppModel(),
+            model: shotModel(),
             store: SettingsStore(),
             permission: PermissionGate(),
             onFinish: {},
