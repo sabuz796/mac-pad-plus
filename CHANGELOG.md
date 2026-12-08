@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to MacPad+ are listed here.
+
+## [Unreleased]
+
+### Added
+- The menu panel shows a map of your trackpad. The side rails show the brightness and volume levels, and each corner shows its action.
+- The HUD can appear beside the edge you slide. Choose Bottom or Beside the edge in Settings > Feedback. Bottom is the default.
+- The panel shows "Muted" when the Mac is muted.
+
+### Changed
+- One setup card replaces the two warning cards in the panel. It shows the two setup steps and one button for the step that is not done.
+- The Edges and Corners pages in Settings are now one Trackpad page. Click an edge or a corner on the map to change it.
+- The haptic Test button is next to Strength on the Feedback page.
+- The onboarding "Try it now" page uses the same trackpad map.
+
+### Fixed
+- With Swap sides on, the panel shows brightness on the right side.
+- The panel reads the current levels each time it opens.
