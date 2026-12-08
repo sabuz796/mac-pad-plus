@@ -306,7 +306,6 @@ struct SettingsView: View {
                     Button("Test") {
                         HapticService.shared.tick(strength: store.settings.haptics, atLimit: false)
                     }
-                    .controlSize(.small)
                     .disabled(store.settings.haptics == .off)
                 }
             }

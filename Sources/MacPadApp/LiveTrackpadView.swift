@@ -73,11 +73,12 @@ struct LiveTrackpadView: View {
         let value = isBrightness ? model.brightness : model.volume
         let tint = isBrightness ? Self.yellow : Color.primary
         let live = liveEdge == edge
-        // The rail draws the real touch zone: Edge width sets its thickness,
-        // Active area its length, measured up from the bottom corner.
-        let width = 5 + CGFloat(settings.edgeWidth) * 80
+        // In Settings the rail previews the zone: Edge width sets its
+        // thickness, Active area its length up from the bottom corner.
+        // Elsewhere it stays a plain level gauge.
+        let width = isEditing ? 5 + CGFloat(settings.edgeWidth) * 60 : 9
         let span = size.height - 80
-        let height = span * CGFloat(settings.activeArea.maxY)
+        let height = isEditing ? span * CGFloat(settings.activeArea.maxY) : span
         let x = edge == .left ? 9 + width / 2 : size.width - 9 - width / 2
 
         return pick(.edge(edge), label: "\(edge == .left ? "Left" : "Right") edge, \(isBrightness ? "brightness" : "volume")") {
@@ -104,7 +105,7 @@ struct LiveTrackpadView: View {
         let width = size.width * (edge == .top ? 0.56 : 0.36)
         return pick(.edge(edge), label: label + (on ? "" : ", off")) {
             Capsule()
-                .fill(on ? tint.opacity(edge == .top ? 0.75 : 0.4) : Color.primary.opacity(0.12))
+                .fill(on ? tint.opacity(0.8) : Color.primary.opacity(0.12))
                 .frame(width: width, height: 4)
                 .overlay(ring(on: isSelected(.edge(edge)), radius: 5))
                 .shadow(color: Color.accentColor.opacity(live ? 0.9 : 0), radius: 6)
@@ -184,7 +185,8 @@ struct LiveTrackpadView: View {
     }
 
     private func ring(on: Bool, radius: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous)
+        // Circular, not continuous: a continuous corner at half the width clips flat.
+        RoundedRectangle(cornerRadius: radius, style: .circular)
             .strokeBorder(Color.accentColor, lineWidth: 2)
             .padding(-3)
             .opacity(on ? 1 : 0)
