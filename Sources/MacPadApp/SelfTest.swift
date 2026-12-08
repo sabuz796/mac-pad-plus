@@ -113,12 +113,15 @@ enum SelfTest {
         let model = AppModel()
         let view = MenuBarView(
             model: model,
+            store: SettingsStore(),
             onToggle: { _ in },
             onSettings: {},
             onQuit: {}
         )
         let hosting = NSHostingController(rootView: view)
-        let size = NSSize(width: 320, height: 380)
+        // Sized like StatusItemController sizes the real panel.
+        let fitting = hosting.view.fittingSize
+        let size = NSSize(width: max(320, fitting.width), height: max(300, fitting.height))
         let container = NSView(frame: NSRect(origin: .zero, size: size))
         let appearance = shotAppearance()
         container.appearance = appearance

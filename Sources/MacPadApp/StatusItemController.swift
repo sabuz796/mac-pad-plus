@@ -14,6 +14,7 @@ final class StatusItemController: NSObject {
     )
 
     private let model: AppModel
+    private let store: SettingsStore
     private let onOpenSettings: () -> Void
     private let onQuit: () -> Void
     private let onToggle: (Bool) -> Void
@@ -24,12 +25,14 @@ final class StatusItemController: NSObject {
 
     init(
         model: AppModel,
+        store: SettingsStore,
         onOpenSettings: @escaping () -> Void,
         onQuit: @escaping () -> Void,
         onToggle: @escaping (Bool) -> Void,
         onPause: @escaping (Bool) -> Void
     ) {
         self.model = model
+        self.store = store
         self.onOpenSettings = onOpenSettings
         self.onQuit = onQuit
         self.onToggle = onToggle
@@ -95,6 +98,7 @@ final class StatusItemController: NSObject {
     private func panelContent() -> MenuBarView {
         MenuBarView(
             model: model,
+            store: store,
             onToggle: onToggle,
             onSettings: { [weak self] in
                 self?.closePanel()

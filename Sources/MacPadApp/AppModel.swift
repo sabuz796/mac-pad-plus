@@ -14,4 +14,5 @@ final class AppModel: ObservableObject {
     @Published var keyboardAvailable = false
 
     var onRequestPermission: (() -> Void)?
+    var onRetryTrackpad: (() -> Void)?
 }

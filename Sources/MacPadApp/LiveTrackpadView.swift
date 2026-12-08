@@ -1,0 +1,209 @@
+import MacPadCore
+import SwiftUI
+
+/// A part of the trackpad map that Settings can select.
+enum PadPart: Hashable {
+    case edge(MacPadCore.Edge)
+    case corner(Corner)
+}
+
+/// The trackpad as the app's signature object. The side rails fill with the
+/// live levels, the corners show their actions, and the edge just slid
+/// lights up. With a selection binding, every edge and corner is a button.
+struct LiveTrackpadView: View {
+    @ObservedObject var model: AppModel
+    let settings: AppSettings
+    var selection: Binding<PadPart?>?
+
+    @State private var liveEdge: MacPadCore.Edge?
+    @State private var flashCount = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let yellow = Color(nsColor: .systemYellow)
+
+    private var isEditing: Bool { selection != nil }
+    private var keyboardOn: Bool { model.keyboardAvailable && settings.keyboardEdgeEnabled }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Theme.surface)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+
+                HStack(spacing: 0) {
+                    readout(isBrightness: !settings.swapSides)
+                    readout(isBrightness: settings.swapSides)
+                }
+                .padding(.horizontal, size.width * 0.08)
+
+                sideRail(.left, size: size)
+                sideRail(.right, size: size)
+
+                // In Settings a bar shows while off, so it can be picked and turned on.
+                if model.keyboardAvailable, keyboardOn || isEditing {
+                    edgeBar(.top, on: keyboardOn, tint: Self.yellow, size: size)
+                }
+                if settings.mediaStripEnabled || isEditing {
+                    edgeBar(.bottom, on: settings.mediaStripEnabled, tint: .accentColor, size: size)
+                }
+
+                ForEach(Corner.allCases, id: \.self) { corner in
+                    cornerDot(corner, size: size)
+                }
+            }
+        }
+        .aspectRatio(1.62, contentMode: .fit)
+        .accessibilityElement(children: isEditing ? .contain : .ignore)
+        .accessibilityLabel("Trackpad map")
+        .accessibilityValue(isEditing ? "" : summary)
+        // Every slide sets the edge again, so the same edge can flash twice.
+        .onReceive(model.$lastGestureEdge.dropFirst()) { edge in
+            if let edge { flash(edge) }
+        }
+    }
+
+    // MARK: Parts
+
+    private func sideRail(_ edge: MacPadCore.Edge, size: CGSize) -> some View {
+        let isBrightness = (edge == .left) != settings.swapSides
+        let value = isBrightness ? model.brightness : model.volume
+        let tint = isBrightness ? Self.yellow : Color.primary
+        let live = liveEdge == edge
+        let height = size.height * 0.5
+        let x = edge == .left ? 13.5 : size.width - 13.5
+
+        return pick(.edge(edge), label: "\(edge == .left ? "Left" : "Right") edge, \(isBrightness ? "brightness" : "volume")") {
+            ZStack(alignment: .bottom) {
+                Capsule().fill(Color.primary.opacity(0.12))
+                Capsule().fill(tint)
+                    .frame(height: max(9, height * CGFloat(min(max(value, 0), 1))))
+            }
+            .frame(width: 9, height: height)
+            .animation(Motion.glide, value: value)
+            .overlay(ring(on: live || isSelected(.edge(edge)), radius: 7))
+            .scaleEffect(x: live ? 1.25 : 1, y: 1)
+            .frame(width: 26, height: height + 12)
+        }
+        .position(x: x, y: size.height / 2)
+    }
+
+    private func edgeBar(_ edge: MacPadCore.Edge, on: Bool, tint: Color, size: CGSize) -> some View {
+        let live = liveEdge == edge
+        let label = edge == .top ? "Top edge, keyboard backlight" : "Bottom edge, media strip"
+        return pick(.edge(edge), label: label + (on ? "" : ", off")) {
+            Capsule()
+                .fill(on ? tint.opacity(0.75) : Color.primary.opacity(0.12))
+                .frame(width: size.width * 0.56, height: 5)
+                .overlay(ring(on: live || isSelected(.edge(edge)), radius: 5))
+                .frame(width: size.width * 0.56, height: 22)
+        }
+        .position(x: size.width / 2, y: edge == .top ? 10.5 : size.height - 10.5)
+    }
+
+    private func cornerDot(_ corner: Corner, size: CGSize) -> some View {
+        let action = settings.cornerActions[corner.rawValue]
+        let x: CGFloat = corner == .topLeft || corner == .bottomLeft ? 27 : size.width - 27
+        let y: CGFloat = corner == .topLeft || corner == .topRight ? 23 : size.height - 23
+        let symbol = action?.symbolName ?? (isEditing ? "plus" : nil)
+
+        return pick(.corner(corner), label: "\(corner.displayName) corner, \(action?.displayName ?? "no action")") {
+            ZStack {
+                Circle().fill(action == nil ? Color.clear : Color.primary.opacity(0.10))
+                Circle().strokeBorder(Color.primary.opacity(action == nil ? 0.18 : 0), lineWidth: 1)
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 22, height: 22)
+            .overlay(ring(on: isSelected(.corner(corner)), radius: 11))
+            .frame(width: 30, height: 30)
+        }
+        .position(x: x, y: y)
+    }
+
+    private func readout(isBrightness: Bool) -> some View {
+        let percent = Int(((isBrightness ? model.brightness : model.volume) * 100).rounded())
+        return VStack(spacing: 3) {
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
+                Text("\(percent)")
+                    .font(Theme.valueFont)
+                    .monospacedDigit()
+                Text("%")
+                    .font(Theme.unitFont)
+                    .foregroundStyle(.secondary)
+            }
+            HStack(spacing: 4) {
+                Image(systemName: isBrightness ? "sun.max.fill" : "speaker.wave.2.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(isBrightness ? Self.yellow : Color.primary)
+                Text(isBrightness ? "Brightness" : "Volume")
+                    .font(Theme.labelFont)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isBrightness ? "Brightness" : "Volume")
+        .accessibilityValue("\(percent) percent")
+    }
+
+    // MARK: Helpers
+
+    /// A plain part on the panel, or a button that selects it in Settings.
+    @ViewBuilder
+    private func pick(_ part: PadPart, label: String, @ViewBuilder content: () -> some View) -> some View {
+        if let selection {
+            Button {
+                withAnimation(reduceMotion ? nil : Motion.snap) { selection.wrappedValue = part }
+            } label: {
+                content().contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(isSelected(part) ? .isSelected : [])
+        } else {
+            content()
+        }
+    }
+
+    private func ring(on: Bool, radius: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .strokeBorder(Color.accentColor, lineWidth: 2)
+            .padding(-3)
+            .opacity(on ? 1 : 0)
+    }
+
+    private func isSelected(_ part: PadPart) -> Bool {
+        selection?.wrappedValue == part
+    }
+
+    private func flash(_ edge: MacPadCore.Edge) {
+        flashCount += 1
+        let count = flashCount
+        withAnimation(reduceMotion ? nil : Motion.snap) { liveEdge = edge }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            guard count == flashCount else { return }
+            withAnimation(reduceMotion ? nil : Motion.snap) { liveEdge = nil }
+        }
+    }
+
+    private var summary: String {
+        let brightness = Int((model.brightness * 100).rounded())
+        let volume = Int((model.volume * 100).rounded())
+        var parts = [
+            "\(settings.swapSides ? "Right" : "Left") edge brightness, \(brightness) percent",
+            "\(settings.swapSides ? "Left" : "Right") edge volume, \(volume) percent"
+        ]
+        for corner in Corner.allCases {
+            if let action = settings.cornerActions[corner.rawValue] {
+                parts.append("\(corner.displayName) corner \(action.displayName)")
+            }
+        }
+        return parts.joined(separator: ". ")
+    }
+}

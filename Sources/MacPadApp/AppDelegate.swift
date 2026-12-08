@@ -81,6 +81,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.model.permissionRequested = true
             self?.permission.request()
         }
+        model.onRetryTrackpad = { [weak self] in
+            self?.scheduleRestart()
+        }
 
         typingMonitor = TypingMonitor()
         typingMonitor.onKeyDown = { [weak self] in
@@ -90,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusItem = StatusItemController(
             model: model,
+            store: store,
             onOpenSettings: { [weak self] in
                 self?.showSettings()
             },

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MenuBarView: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var store: SettingsStore
 
     let onToggle: (Bool) -> Void
     let onSettings: () -> Void
@@ -12,10 +13,11 @@ struct MenuBarView: View {
         VStack(alignment: .leading, spacing: 14) {
             header
 
-            LevelCard(brightness: model.brightness, volume: model.volume)
+            LiveTrackpadView(model: model, settings: store.settings)
+                .frame(width: 288, height: 178)
 
             if !model.gestureAvailable || !model.permissionGranted {
-                warnings
+                setupCard
             }
 
             features
@@ -52,60 +54,55 @@ struct MenuBarView: View {
         }
     }
 
-    @ViewBuilder
-    private var warnings: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if !model.gestureAvailable {
-                warningCard(
-                    symbol: "exclamationmark.triangle.fill",
-                    title: "Trackpad input is unavailable",
-                    detail: model.lastError
-                )
-            }
-
-            if !model.permissionGranted {
-                warningCard(
-                    symbol: "hand.raised.fill",
-                    title: "Accessibility is off",
-                    detail: model.permissionRequested
-                        ? "Turn on MacPad+ in the list. This panel updates by itself."
-                        : "The typing guard and media keys need it."
-                ) {
-                    Button("Open System Settings") {
-                        model.onRequestPermission?()
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
-            }
+    /// One card for both setup steps. It names the step that blocks and
+    /// gives the one button that fixes it.
+    private var setupCard: some View {
+        let trackpadReady = model.gestureAvailable
+        let detail: String
+        if !trackpadReady {
+            detail = model.lastError ?? "MacPad+ cannot read the trackpad."
+        } else if model.permissionRequested {
+            detail = "Turn on MacPad+ in the list. This panel updates by itself."
+        } else {
+            detail = "Corner keys, media keys and the typing guard need Accessibility."
         }
-    }
 
-    // Orange marks only the icon; the text stays primary and secondary so
-    // it keeps full contrast in both appearances.
-    private func warningCard(
-        symbol: String,
-        title: String,
-        detail: String?,
-        @ViewBuilder action: () -> some View = { EmptyView() }
-    ) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: symbol)
+        // Orange marks only the icon; the text stays primary and secondary so
+        // it keeps full contrast in both appearances.
+        return HStack(alignment: .top, spacing: 8) {
+            Image(systemName: trackpadReady ? "hand.raised.fill" : "exclamationmark.triangle.fill")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(warningOrange)
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Finish setup")
                     .font(.callout.weight(.semibold))
-                if let detail {
-                    Text(detail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 10) {
+                    setupStep("Trackpad", done: trackpadReady)
+                    setupStep("Accessibility", done: model.permissionGranted)
                 }
-                action()
-                    .padding(.top, 3)
+                .padding(.top, 2)
+
+                Group {
+                    if trackpadReady {
+                        Button("Open Privacy Settings") {
+                            model.onRequestPermission?()
+                        }
+                    } else {
+                        Button("Try Again") {
+                            model.onRetryTrackpad?()
+                        }
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .padding(.top, 3)
             }
 
             Spacer(minLength: 0)
@@ -115,6 +112,19 @@ struct MenuBarView: View {
             RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
                 .fill(Theme.surface)
         )
+    }
+
+    private func setupStep(_ name: String, done: Bool) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(done ? appleGreen : Color.secondary)
+            Text(name)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name), \(done ? "done" : "not done")")
     }
 
     private var features: some View {
