@@ -61,3 +61,39 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(Set(needing), [.lock, .screenshot, .keyCombo])
     }
 }
+
+final class HUDPositionTests: XCTestCase {
+    func testHUDPositionDefaultsToBottom() throws {
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        XCTAssertEqual(decoded.hudPosition, .bottom)
+    }
+
+    func testHUDPositionRoundTrips() throws {
+        var original = AppSettings()
+        original.hudPosition = .besideEdge
+        let data = try JSONEncoder().encode(original)
+        XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: data).hudPosition, .besideEdge)
+    }
+
+    func testUnknownHUDPositionKeepsOtherSettings() throws {
+        let json = #"{"hudPosition":"floating","hudEnabled":false}"#
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.hudPosition, .bottom)
+        XCTAssertFalse(decoded.hudEnabled)
+    }
+
+    func testBottomAlwaysPlacesAtBottom() {
+        for edge in [Edge.left, .right, .top, .bottom, nil] {
+            XCTAssertEqual(HUDPosition.bottom.placement(for: edge), .bottom)
+        }
+    }
+
+    func testBesideEdgeFollowsTheEdge() {
+        XCTAssertEqual(HUDPosition.besideEdge.placement(for: .left), .left)
+        XCTAssertEqual(HUDPosition.besideEdge.placement(for: .right), .right)
+        XCTAssertEqual(HUDPosition.besideEdge.placement(for: .top), .top)
+        XCTAssertEqual(HUDPosition.besideEdge.placement(for: .bottom), .bottom)
+        // Corner and media messages have no edge, so they stay at the bottom.
+        XCTAssertEqual(HUDPosition.besideEdge.placement(for: nil), .bottom)
+    }
+}

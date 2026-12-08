@@ -16,6 +16,28 @@ public enum HapticStrength: String, CaseIterable, Codable, Hashable, Sendable {
     }
 }
 
+/// Where the level HUD appears on screen.
+public enum HUDPosition: String, CaseIterable, Codable, Hashable, Sendable {
+    case bottom
+    case besideEdge
+
+    public var displayName: String {
+        switch self {
+        case .bottom: return "Bottom"
+        case .besideEdge: return "Beside the edge"
+        }
+    }
+
+    /// The screen side for the HUD. `edge` is the trackpad edge being slid,
+    /// or nil for messages that come from no edge.
+    public func placement(for edge: Edge?) -> Edge {
+        switch self {
+        case .bottom: return .bottom
+        case .besideEdge: return edge ?? .bottom
+        }
+    }
+}
+
 public enum CornerAction: String, CaseIterable, Codable, Hashable, Sendable {
     case mute
     case lock
@@ -89,6 +111,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var haptics: HapticStrength
     public var hudEnabled: Bool
     public var hudDuration: Double
+    public var hudPosition: HUDPosition
     public var muteBuzz: Bool
     public var mediaStripEnabled: Bool
     public var cornerActions: [String: CornerAction]
@@ -109,6 +132,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         haptics = .medium
         hudEnabled = true
         hudDuration = 0.9
+        hudPosition = .bottom
         muteBuzz = true
         mediaStripEnabled = true
         cornerActions = ["topRight": .mute]
@@ -130,6 +154,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case haptics
         case hudEnabled
         case hudDuration
+        case hudPosition
         case muteBuzz
         case mediaStripEnabled
         case cornerActions
@@ -153,6 +178,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         haptics = try container.decodeIfPresent(HapticStrength.self, forKey: .haptics) ?? defaults.haptics
         hudEnabled = try container.decodeIfPresent(Bool.self, forKey: .hudEnabled) ?? defaults.hudEnabled
         hudDuration = try container.decodeIfPresent(Double.self, forKey: .hudDuration) ?? defaults.hudDuration
+        // Decoded as text, so a value from another build falls back alone.
+        hudPosition = try container.decodeIfPresent(String.self, forKey: .hudPosition)
+            .flatMap(HUDPosition.init(rawValue:)) ?? defaults.hudPosition
         muteBuzz = try container.decodeIfPresent(Bool.self, forKey: .muteBuzz) ?? defaults.muteBuzz
         mediaStripEnabled = try container.decodeIfPresent(Bool.self, forKey: .mediaStripEnabled) ?? defaults.mediaStripEnabled
         // An action this build does not know (from a newer or older build) is
