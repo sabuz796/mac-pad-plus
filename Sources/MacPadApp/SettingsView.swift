@@ -154,6 +154,35 @@ struct SettingsView: View {
         default:
             sideEdgeInspector
         }
+
+        // These apply to every edge and corner, so every selection shows them.
+        behavior
+    }
+
+    @ViewBuilder
+    private var behavior: some View {
+        Section("Behavior") {
+            toggleRow(
+                "Require Fn or Option",
+                detail: "Edges, corners and the strip work only while you hold Fn or Option.",
+                isOn: $store.settings.requireModifier
+            )
+            toggleRow(
+                "Precise sliding",
+                detail: "Every slide moves in fine steps, so the slide must be longer.",
+                isOn: $store.settings.preciseSliding
+            )
+            toggleRow(
+                "Freeze pointer",
+                detail: "The pointer hides and stays still while you slide.",
+                isOn: $store.settings.cursorFreeze
+            )
+            LabeledContent("Test the pointer freeze") {
+                Button("Freeze for 3 s") {
+                    PointerFreezeTester.shared.run()
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -191,29 +220,6 @@ struct SettingsView: View {
                     selection: $store.settings.activeArea,
                     label: { $0.displayName }
                 )
-            }
-        }
-
-        Section("Behavior") {
-            toggleRow(
-                "Require Fn or Option",
-                detail: "A slide only works while you hold Fn or Option.",
-                isOn: $store.settings.requireModifier
-            )
-            toggleRow(
-                "Precise sliding",
-                detail: "Every slide moves in fine steps, so the slide must be longer.",
-                isOn: $store.settings.preciseSliding
-            )
-            toggleRow(
-                "Freeze pointer",
-                detail: "The pointer hides and stays still while you slide.",
-                isOn: $store.settings.cursorFreeze
-            )
-            LabeledContent("Test the pointer freeze") {
-                Button("Freeze for 3 s") {
-                    PointerFreezeTester.shared.run()
-                }
             }
         }
     }

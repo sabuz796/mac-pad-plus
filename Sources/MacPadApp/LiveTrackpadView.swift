@@ -70,22 +70,18 @@ struct LiveTrackpadView: View {
 
     private func sideRail(_ edge: MacPadCore.Edge, size: CGSize) -> some View {
         let isBrightness = (edge == .left) != settings.swapSides
-        let value = isBrightness ? model.brightness : model.volume
+        let value = isBrightness ? model.brightness : (model.volumeMuted ? 0 : model.volume)
         let tint = isBrightness ? Self.yellow : Color.primary
         let live = liveEdge == edge
-        // In Settings the rail previews the zone: Edge width sets its
-        // thickness, Active area its length up from the bottom corner.
-        // Elsewhere it stays a plain level gauge.
-        let width = isEditing ? 5 + CGFloat(settings.edgeWidth) * 60 : 9
-        let span = size.height - 80
-        let height = isEditing ? span * CGFloat(settings.activeArea.maxY) : span
+        let width: CGFloat = 9
+        let height = size.height - 80
         let x = edge == .left ? 9 + width / 2 : size.width - 9 - width / 2
 
         return pick(.edge(edge), label: "\(edge == .left ? "Left" : "Right") edge, \(isBrightness ? "brightness" : "volume")") {
             ZStack(alignment: .bottom) {
                 Capsule().fill(Color.primary.opacity(0.12))
                 Capsule().fill(tint)
-                    .frame(height: max(9, height * CGFloat(min(max(value, 0), 1))))
+                    .frame(height: value <= 0 ? 0 : max(9, height * CGFloat(min(value, 1))))
             }
             .frame(width: width, height: height)
             .animation(Motion.glide, value: value)
@@ -139,20 +135,23 @@ struct LiveTrackpadView: View {
 
     private func readout(isBrightness: Bool) -> some View {
         let percent = Int(((isBrightness ? model.brightness : model.volume) * 100).rounded())
+        let muted = !isBrightness && model.volumeMuted
         return VStack(spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 1) {
-                Text("\(percent)")
+                Text(muted ? "—" : "\(percent)")
                     .font(Theme.valueFont)
                     .monospacedDigit()
-                Text("%")
-                    .font(Theme.unitFont)
-                    .foregroundStyle(.secondary)
+                if !muted {
+                    Text("%")
+                        .font(Theme.unitFont)
+                        .foregroundStyle(.secondary)
+                }
             }
             HStack(spacing: 4) {
-                Image(systemName: isBrightness ? "sun.max.fill" : "speaker.wave.2.fill")
+                Image(systemName: isBrightness ? "sun.max.fill" : muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(isBrightness ? Self.yellow : Color.primary)
-                Text(isBrightness ? "Brightness" : "Volume")
+                Text(isBrightness ? "Brightness" : muted ? "Muted" : "Volume")
                     .font(Theme.labelFont)
                     .foregroundStyle(.secondary)
             }
@@ -162,7 +161,7 @@ struct LiveTrackpadView: View {
         .scaleEffect(isLive(brightness: isBrightness) ? 1.08 : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isBrightness ? "Brightness" : "Volume")
-        .accessibilityValue("\(percent) percent")
+        .accessibilityValue(muted ? "Muted" : "\(percent) percent")
     }
 
     // MARK: Helpers
@@ -217,7 +216,7 @@ struct LiveTrackpadView: View {
         let volume = Int((model.volume * 100).rounded())
         var parts = [
             "\(settings.swapSides ? "Right" : "Left") edge brightness, \(brightness) percent",
-            "\(settings.swapSides ? "Left" : "Right") edge volume, \(volume) percent"
+            "\(settings.swapSides ? "Left" : "Right") edge volume, \(model.volumeMuted ? "muted" : "\(volume) percent")"
         ]
         for corner in Corner.allCases {
             if let action = settings.cornerActions[corner.rawValue] {

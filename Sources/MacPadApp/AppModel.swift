@@ -5,6 +5,7 @@ import MacPadCore
 final class AppModel: ObservableObject {
     @Published var brightness: Float = 0.5
     @Published var volume: Float = 0.5
+    @Published var volumeMuted = false
     @Published var isEnabled = true
     @Published var permissionGranted = false
     @Published var permissionRequested = false

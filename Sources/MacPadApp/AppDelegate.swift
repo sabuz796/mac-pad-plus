@@ -108,6 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // The gate stops polling after a grant, so recheck for a revoke here.
                 if value {
                     self?.permission.start()
+                    self?.controller.refreshLevels()
                 }
             }
         )

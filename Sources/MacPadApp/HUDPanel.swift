@@ -218,7 +218,7 @@ final class HUDPanel: NSPanel {
     }
 
     /// `placement` is the screen side: `HUDPosition.placement(for:)` picks it.
-    func show(level: Float, symbol: String, duration: TimeInterval, placement: MacPadCore.Edge = .bottom) {
+    func show(level: Float, symbol: String, duration: TimeInterval, placement: MacPadCore.Edge) {
         setVertical(placement == .left || placement == .right)
         hudView.update(level: level, symbol: symbol)
         present(duration: duration, placement: placement)

@@ -614,13 +614,17 @@ final class GestureController {
         }
     }
 
-    private func refreshLevels() {
+    /// Reads the system levels into the model. The panel calls it on open,
+    /// since keys and Control Center change levels without telling the app.
+    func refreshLevels() {
         let brightnessValue = brightness.current()
         let volumeValue = volume.current()
+        let muted = volume.isMuted()
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.model.brightness = brightnessValue
             self.model.volume = volumeValue
+            self.model.volumeMuted = muted
         }
     }
 

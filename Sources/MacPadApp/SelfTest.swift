@@ -194,7 +194,6 @@ enum SelfTest {
         }
     }
 
-    /// MACPAD_SHOT_APPEARANCE=light renders the light appearance.
     /// Renders the level HUD off-screen. The blur needs a real window, so
     /// the shot uses the Reduce Transparency fill.
     static func hudShot(to path: String, vertical: Bool) -> Int32 {
@@ -226,6 +225,7 @@ enum SelfTest {
         }
     }
 
+    /// MACPAD_SHOT_APPEARANCE=light renders the light appearance.
     private static func shotAppearance() -> NSAppearance? {
         ProcessInfo.processInfo.environment["MACPAD_SHOT_APPEARANCE"] == "light"
             ? NSAppearance(named: .aqua)

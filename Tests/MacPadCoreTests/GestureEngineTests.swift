@@ -424,4 +424,71 @@ final class GestureEngineTests: XCTestCase {
             []
         )
     }
+
+    // The pointer is released when a slide ends, so a slide the engine
+    // starts must always end once every finger has lifted.
+    func testEverySlideEndsAfterAllFingersLift() {
+        var rng = SeededGenerator(seed: 42)
+        var started = 0
+        for run in 0..<2_000 {
+            let engine = GestureEngine()
+            var open = false
+            var time = Double(run) * 10
+            var fingers: [Int32: (x: Float, y: Float)] = [:]
+            for _ in 0..<Int.random(in: 1...12, using: &rng) {
+                time += Double.random(in: 0.005...0.2, using: &rng)
+                var samples: [(Int32, TouchSample.Phase, Float, Float, Float, Float)] = []
+                for (id, point) in fingers {
+                    let lift = Int.random(in: 0..<6, using: &rng) == 0
+                    let moved = (min(max(point.x + Float.random(in: -0.05...0.05, using: &rng), 0), 1),
+                                 min(max(point.y + Float.random(in: -0.2...0.2, using: &rng), 0), 1))
+                    samples.append((id, lift ? .ended : .moved, moved.0, moved.1, 7, 7.5))
+                    fingers[id] = lift ? nil : moved
+                }
+                if fingers.count < 2, Bool.random(using: &rng) {
+                    let id = Int32(fingers.count + 1 + Int(time))
+                    let point = (x: Float.random(in: 0...1, using: &rng), y: Float.random(in: 0...1, using: &rng))
+                    samples.append((id, .began, point.x, point.y, 7, 7.5))
+                    fingers[id] = point
+                }
+                open = track(engine.process(frame: frame(samples, at: time), fine: false, edges: zone), open: open, started: &started)
+            }
+            time += 0.05
+            let lifts = fingers.map { ($0.key, TouchSample.Phase.ended, $0.value.x, $0.value.y, Float(7), Float(7.5)) }
+            open = track(engine.process(frame: frame(lifts, at: time), fine: false, edges: zone), open: open, started: &started)
+            XCTAssertFalse(open, "run \(run): a slide stayed open after every finger lifted")
+        }
+        XCTAssertGreaterThan(started, 100, "the random frames must start real slides")
+    }
+
+    private func track(_ events: [GestureEvent], open: Bool, started: inout Int) -> Bool {
+        var open = open
+        for event in events {
+            switch event {
+            // Only level edges freeze the pointer. A bottom touch ends as a
+            // swipe or a tap instead of an ended event.
+            case .began(let edge) where edge != .bottom:
+                open = true
+                started += 1
+            case .ended, .cancelled:
+                open = false
+            default:
+                break
+            }
+        }
+        return open
+    }
+}
+
+/// A small fixed-seed generator so the random test fails the same way every run.
+private struct SeededGenerator: RandomNumberGenerator {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
 }

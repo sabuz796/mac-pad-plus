@@ -74,7 +74,7 @@ open .build/MacPadPlus.app
 
 The first run opens a setup window. It explains the Accessibility permission, then lets you test both edges.
 
-The Feedback settings page has a “Test haptics” button. It fires one tick with the current strength.
+The Feedback settings page has a Test button next to Strength. It fires one tick with the current strength.
 
 ## Test
 

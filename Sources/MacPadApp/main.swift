@@ -1,5 +1,15 @@
 import AppKit
 
+// A shot flag with a missing argument must not fall through to a normal
+// launch, which takes over the trackpad.
+let shotFlags = ["--panel-shot": 1, "--settings-shot": 2, "--onboarding-shot": 1, "--hud-shot": 1]
+for (flag, needed) in shotFlags {
+    if let index = CommandLine.arguments.firstIndex(of: flag), index + needed >= CommandLine.arguments.count {
+        print("usage: --panel-shot <png> | --settings-shot <png> <tab> | --onboarding-shot <png> [page] | --hud-shot <png> [vertical]")
+        exit(1)
+    }
+}
+
 if CommandLine.arguments.contains("--self-test") {
     exit(SelfTest.run())
 }
