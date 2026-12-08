@@ -36,6 +36,22 @@ final class Updater: ObservableObject {
         installsAutomatically = updater.automaticallyDownloadsUpdates
     }
 
+    /// Sparkle's own update window can change these too, so Settings reads
+    /// them again each time it opens.
+    func refresh() {
+        let updater = controller.updater
+        if checksAutomatically != updater.automaticallyChecksForUpdates {
+            checksAutomatically = updater.automaticallyChecksForUpdates
+        }
+        let current = UpdateInterval(seconds: updater.updateCheckInterval)
+        if interval != current {
+            interval = current
+        }
+        if installsAutomatically != updater.automaticallyDownloadsUpdates {
+            installsAutomatically = updater.automaticallyDownloadsUpdates
+        }
+    }
+
     func start() {
         guard isAvailable else { return }
         controller.startUpdater()

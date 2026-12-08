@@ -155,6 +155,7 @@ struct SettingsView: View {
             Button("Check for Updates Now") { updater.checkNow() }
                 .disabled(!updater.isAvailable)
         }
+        .onAppear { updater.refresh() }
 
         Section("Project") {
             Link(destination: AppInfo.repositoryURL) {

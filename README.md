@@ -94,7 +94,7 @@ One time only:
 
 Each release:
 
-1. Raise `CFBundleShortVersionString` and `CFBundleVersion` in `Resources/Info.plist`. Sparkle compares `CFBundleVersion`.
+1. Raise `CFBundleShortVersionString` in `Resources/Info.plist`. The build number (`CFBundleVersion`), which Sparkle compares, is set by `build.sh` from the commit count, so it rises by itself.
 2. Run `./Scripts/release.sh`. It builds, zips, signs the zip and writes `appcast.xml` into `release/v<version>/`. It stops if the app is ad-hoc signed or holds your home folder path.
 3. Create a GitHub release tagged `v<version>` and upload both files. The app reads the feed from the latest release, so mark it as the latest and not as a pre-release.
 
