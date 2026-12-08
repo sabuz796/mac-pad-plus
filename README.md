@@ -11,11 +11,12 @@ Status: working prototype. Edge sliders, the HUD, haptics, pointer freeze, the t
 - Pull down from the top edge to set the keyboard backlight. The distance from the edge is the level: 0 at the edge, full at the bottom. The level does not change until your finger reaches the current level, so a slide never drops it to 0 first.
 - Double-tap a corner to run the action you assign to it. Nine are built in: Mute, Toggle mic, Next output, Play/Pause, Next track, Previous track, Mission Control, Screen saver, and Screenshot. You can also assign Lock screen, Sleep Mac, Shortcut, or Key combo. Top-right mutes by default. A corner with no action, or a Shortcut or Key combo that is not set up, shows a short message instead of doing nothing.
 - Watch a short animation of the corner double-tap in Settings and in onboarding.
-- Swipe the bottom middle to skip tracks. On YouTube in Firefox, Safari, Chrome or Brave, the swipe skips 10 seconds instead when the browser is in front. Double-tap it to play or pause. The Edges page in Settings shows the strip on the trackpad map and has its switch under Bottom edge.
-- Pick corner actions on the Corners page by clicking a corner of the pad drawing, or with the list below it.
+- Swipe the bottom middle to skip tracks. On YouTube in Firefox, Safari, Chrome or Brave, the swipe skips 10 seconds instead when the browser is in front. Double-tap it to play or pause. Its switch is on the Trackpad page in Settings: click the bottom edge of the map.
+- Change any edge or corner on the Trackpad page in Settings: click it on the trackpad map, then change it below the map.
+- See your trackpad in the menu panel: the side rails show the levels and the corners show their actions. On the onboarding Try it page, the edge you slide also lights up.
 - See a HUD message for Next, Previous, Play/Pause, Muted, and Unmuted.
 - Hold Shift-Option for fine steps.
-- See a native-style HUD on the screen with the pointer.
+- See a native-style HUD on the screen with the pointer, at the bottom or beside the edge you slide.
 - Feel a haptic tick at each step.
 - Keep the pointer still while you slide. It hides during the slide and returns when you lift.
 - Click outside the menu panel to close it.

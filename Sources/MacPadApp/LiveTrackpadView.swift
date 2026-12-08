@@ -50,7 +50,8 @@ struct LiveTrackpadView: View {
                     edgeBar(.bottom, on: settings.mediaStripEnabled, tint: .accentColor, size: size)
                 }
 
-                ForEach(Corner.allCases, id: \.self) { corner in
+                // On the panel an unused corner shows nothing; Settings shows a plus.
+                ForEach(Corner.allCases.filter { isEditing || settings.cornerActions[$0.rawValue] != nil }, id: \.self) { corner in
                     cornerDot(corner, size: size)
                 }
             }
@@ -72,8 +73,12 @@ struct LiveTrackpadView: View {
         let value = isBrightness ? model.brightness : model.volume
         let tint = isBrightness ? Self.yellow : Color.primary
         let live = liveEdge == edge
-        let height = size.height * 0.5
-        let x = edge == .left ? 13.5 : size.width - 13.5
+        // The rail draws the real touch zone: Edge width sets its thickness,
+        // Active area its length, measured up from the bottom corner.
+        let width = 5 + CGFloat(settings.edgeWidth) * 80
+        let span = size.height - 80
+        let height = span * CGFloat(settings.activeArea.maxY)
+        let x = edge == .left ? 9 + width / 2 : size.width - 9 - width / 2
 
         return pick(.edge(edge), label: "\(edge == .left ? "Left" : "Right") edge, \(isBrightness ? "brightness" : "volume")") {
             ZStack(alignment: .bottom) {
@@ -81,25 +86,29 @@ struct LiveTrackpadView: View {
                 Capsule().fill(tint)
                     .frame(height: max(9, height * CGFloat(min(max(value, 0), 1))))
             }
-            .frame(width: 9, height: height)
+            .frame(width: width, height: height)
             .animation(Motion.glide, value: value)
             // Both rails share one inspector, so both show as selected.
-            .overlay(ring(on: live || isSelected(.edge(.left)) || isSelected(.edge(.right)), radius: 7))
+            .overlay(ring(on: isSelected(.edge(.left)) || isSelected(.edge(.right)), radius: width / 2 + 3))
+            .shadow(color: Color.accentColor.opacity(live ? 0.9 : 0), radius: 6)
             .scaleEffect(x: live ? 1.25 : 1, y: 1)
-            .frame(width: 26, height: height + 12)
+            .frame(width: max(26, width + 10), height: height + 12)
         }
-        .position(x: x, y: size.height / 2)
+        .position(x: x, y: size.height - 40 - height / 2)
     }
 
     private func edgeBar(_ edge: MacPadCore.Edge, on: Bool, tint: Color, size: CGSize) -> some View {
         let live = liveEdge == edge
         let label = edge == .top ? "Top edge, keyboard backlight" : "Bottom edge, media strip"
+        // The media strip is a zone, not a level, so it is short and quiet.
+        let width = size.width * (edge == .top ? 0.56 : 0.36)
         return pick(.edge(edge), label: label + (on ? "" : ", off")) {
             Capsule()
-                .fill(on ? tint.opacity(0.75) : Color.primary.opacity(0.12))
-                .frame(width: size.width * 0.56, height: 5)
-                .overlay(ring(on: live || isSelected(.edge(edge)), radius: 5))
-                .frame(width: size.width * 0.56, height: 22)
+                .fill(on ? tint.opacity(edge == .top ? 0.75 : 0.4) : Color.primary.opacity(0.12))
+                .frame(width: width, height: 4)
+                .overlay(ring(on: isSelected(.edge(edge)), radius: 5))
+                .shadow(color: Color.accentColor.opacity(live ? 0.9 : 0), radius: 6)
+                .frame(width: width, height: 22)
         }
         .position(x: size.width / 2, y: edge == .top ? 10.5 : size.height - 10.5)
     }

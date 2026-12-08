@@ -84,8 +84,8 @@ struct MenuBarView: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: 10) {
-                    setupStep("Trackpad", done: trackpadReady)
-                    setupStep("Accessibility", done: model.permissionGranted)
+                    setupStep(1, "Trackpad", done: trackpadReady)
+                    setupStep(2, "Accessibility", done: model.permissionGranted)
                 }
                 .padding(.top, 2)
 
@@ -114,9 +114,10 @@ struct MenuBarView: View {
         )
     }
 
-    private func setupStep(_ name: String, done: Bool) -> some View {
+    // Numbered, not empty circles, so the steps don't read as radio buttons.
+    private func setupStep(_ number: Int, _ name: String, done: Bool) -> some View {
         HStack(spacing: 4) {
-            Image(systemName: done ? "checkmark.circle.fill" : "circle")
+            Image(systemName: done ? "checkmark.circle.fill" : "\(number).circle")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(done ? appleGreen : Color.secondary)
             Text(name)

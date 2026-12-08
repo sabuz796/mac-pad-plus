@@ -223,22 +223,25 @@ struct SettingsView: View {
         let action = store.settings.cornerActions[corner.rawValue]
 
         Section("\(corner.displayName) corner") {
-            Picker("Double-tap", selection: Binding(
-                get: { store.settings.cornerActions[corner.rawValue] },
-                set: { store.settings.cornerActions[corner.rawValue] = $0 }
-            )) {
-                Label("None", systemImage: "minus.circle")
-                    .tag(CornerAction?.none)
-                ForEach(CornerAction.allCases, id: \.self) { action in
-                    Label(action.displayName, systemImage: action.symbolName)
-                        .tag(action as CornerAction?)
+            VStack(alignment: .leading, spacing: 4) {
+                Picker("Double-tap", selection: Binding(
+                    get: { store.settings.cornerActions[corner.rawValue] },
+                    set: { store.settings.cornerActions[corner.rawValue] = $0 }
+                )) {
+                    Label("None", systemImage: "minus.circle")
+                        .tag(CornerAction?.none)
+                    ForEach(CornerAction.allCases, id: \.self) { action in
+                        Label(action.displayName, systemImage: action.symbolName)
+                            .tag(action as CornerAction?)
+                    }
                 }
-            }
 
-            if let action, let note = cornerNote(action) {
-                Text(note)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                // The note sits under the picker, not in a row of its own.
+                if let action, let note = cornerNote(action) {
+                    Text(note)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             // Every corner with this action shares one shortcut and one key combo.
@@ -303,6 +306,7 @@ struct SettingsView: View {
                     Button("Test") {
                         HapticService.shared.tick(strength: store.settings.haptics, atLimit: false)
                     }
+                    .controlSize(.small)
                     .disabled(store.settings.haptics == .off)
                 }
             }
