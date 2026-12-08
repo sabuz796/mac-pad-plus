@@ -10,6 +10,8 @@ struct OnboardingView: View {
     let onSkip: () -> Void
 
     @State private var page = 0
+    /// The side edges slid on the Try it page. A check stays once earned.
+    @State private var triedEdges: Set<MacPadCore.Edge> = []
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -155,23 +157,50 @@ struct OnboardingView: View {
     }
 
     private var testPage: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             Text("Try it now")
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
 
             Text("Slide one finger up or down the left edge. Then try the right edge. Swipe the bottom middle to skip a track, or double-tap it to play or pause.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
 
             LiveTrackpadView(model: model, settings: store.settings)
                 .frame(width: 340, height: 210)
 
-            if model.lastGestureEdge == nil {
-                Text("No edge detected yet. Check the permission, then try again.")
+            HStack(spacing: 18) {
+                edgeCheck("Left edge", done: triedEdges.contains(.left))
+                edgeCheck("Right edge", done: triedEdges.contains(.right))
+            }
+
+            // An error only when the trackpad really cannot be read. The line
+            // keeps its height either way, so the page never shifts.
+            HStack(spacing: 8) {
+                Text(model.lastError ?? "MacPad+ cannot read the trackpad.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Button("Try Again") { model.onRetryTrackpad?() }
+                    .controlSize(.small)
             }
+            .opacity(model.gestureAvailable ? 0 : 1)
+            .accessibilityHidden(model.gestureAvailable)
         }
+        .onReceive(model.$lastGestureEdge.compactMap { $0 }) { edge in
+            triedEdges.insert(edge)
+        }
+    }
+
+    private func edgeCheck(_ title: String, done: Bool) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: done ? "checkmark.circle.fill" : "circle.dashed")
+                .foregroundStyle(done ? appleGreen : Color.secondary)
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(done ? "done" : "not tried yet")")
     }
 
     private var cornersPage: some View {

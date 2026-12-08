@@ -44,10 +44,10 @@ struct LiveTrackpadView: View {
 
                 // In Settings a bar shows while off, so it can be picked and turned on.
                 if model.keyboardAvailable, keyboardOn || isEditing {
-                    edgeBar(.top, on: keyboardOn, tint: Self.yellow, size: size)
+                    edgeBar(.top, on: keyboardOn, size: size)
                 }
                 if settings.mediaStripEnabled || isEditing {
-                    edgeBar(.bottom, on: settings.mediaStripEnabled, tint: .accentColor, size: size)
+                    edgeBar(.bottom, on: settings.mediaStripEnabled, size: size)
                 }
 
                 // On the panel an unused corner shows nothing; Settings shows a plus.
@@ -84,7 +84,7 @@ struct LiveTrackpadView: View {
                     .frame(height: value <= 0 ? 0 : max(9, height * CGFloat(min(value, 1))))
             }
             .frame(width: width, height: height)
-            .animation(Motion.glide, value: value)
+            .animation(reduceMotion ? nil : Motion.glide, value: value)
             // Both rails share one inspector, so both show as selected.
             .overlay(ring(on: isSelected(.edge(.left)) || isSelected(.edge(.right)), radius: width / 2 + 3))
             .shadow(color: Color.accentColor.opacity(live ? 0.9 : 0), radius: 6)
@@ -94,14 +94,16 @@ struct LiveTrackpadView: View {
         .position(x: x, y: size.height - 40 - height / 2)
     }
 
-    private func edgeBar(_ edge: MacPadCore.Edge, on: Bool, tint: Color, size: CGSize) -> some View {
+    /// The top and bottom bars are zones, not levels, so they stay neutral:
+    /// yellow stays brightness and blue stays selection.
+    private func edgeBar(_ edge: MacPadCore.Edge, on: Bool, size: CGSize) -> some View {
         let live = liveEdge == edge
         let label = edge == .top ? "Top edge, keyboard backlight" : "Bottom edge, media strip"
         // The media strip is a zone, not a level, so it is short and quiet.
         let width = size.width * (edge == .top ? 0.56 : 0.36)
         return pick(.edge(edge), label: label + (on ? "" : ", off")) {
             Capsule()
-                .fill(on ? tint.opacity(0.8) : Color.primary.opacity(0.12))
+                .fill(on ? Color.secondary : Color.primary.opacity(0.12))
                 .frame(width: width, height: 4)
                 .overlay(ring(on: isSelected(.edge(edge)), radius: 5))
                 .shadow(color: Color.accentColor.opacity(live ? 0.9 : 0), radius: 6)
@@ -128,6 +130,8 @@ struct LiveTrackpadView: View {
             }
             .frame(width: 22, height: 22)
             .overlay(ring(on: isSelected(.corner(corner)), radius: 11))
+            // The glyph is the action, not a state: the name says so on hover.
+            .help("Double-tap: \(action?.displayName ?? "no action")")
             .frame(width: 30, height: 30)
         }
         .position(x: x, y: y)
@@ -218,6 +222,12 @@ struct LiveTrackpadView: View {
             "\(settings.swapSides ? "Right" : "Left") edge brightness, \(brightness) percent",
             "\(settings.swapSides ? "Left" : "Right") edge volume, \(model.volumeMuted ? "muted" : "\(volume) percent")"
         ]
+        if keyboardOn {
+            parts.append("Top edge keyboard backlight")
+        }
+        if settings.mediaStripEnabled {
+            parts.append("Bottom edge media strip")
+        }
         for corner in Corner.allCases {
             if let action = settings.cornerActions[corner.rawValue] {
                 parts.append("\(corner.displayName) corner \(action.displayName)")

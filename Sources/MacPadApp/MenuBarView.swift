@@ -15,6 +15,7 @@ struct MenuBarView: View {
 
             LiveTrackpadView(model: model, settings: store.settings)
                 .frame(width: 288, height: 178)
+                .opacity(model.isEnabled ? 1 : 0.4)
 
             if !model.gestureAvailable || !model.permissionGranted {
                 setupCard
@@ -64,7 +65,7 @@ struct MenuBarView: View {
         } else if model.permissionRequested {
             detail = "Turn on MacPad+ in the list. This panel updates by itself."
         } else {
-            detail = "Corner keys, media keys and the typing guard need Accessibility."
+            detail = "Corner actions, media keys and the typing guard need Accessibility."
         }
 
         // Orange marks only the icon; the text stays primary and secondary so
@@ -76,7 +77,7 @@ struct MenuBarView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("Finish setup")
+                Text(trackpadReady ? "Finish setup" : "Trackpad unavailable")
                     .font(.callout.weight(.semibold))
                 Text(detail)
                     .font(.caption)

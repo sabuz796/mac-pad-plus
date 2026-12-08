@@ -162,6 +162,24 @@ struct SettingsView: View {
     @ViewBuilder
     private var behavior: some View {
         Section("Behavior") {
+            LabeledContent("Edge width") {
+                HStack(spacing: 10) {
+                    Slider(
+                        value: Binding(
+                            get: { Double(store.settings.edgeWidth) },
+                            // Rounded here, not with step:, which draws a tick per step.
+                            set: { store.settings.edgeWidth = Float(($0 * 100).rounded() / 100) }
+                        ),
+                        in: 0.03...0.15
+                    )
+                    .labelsHidden()
+
+                    Text("\(Int((store.settings.edgeWidth * 100).rounded()))%")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 36, alignment: .trailing)
+                }
+            }
             toggleRow(
                 "Require Fn or Option",
                 detail: "Edges, corners and the strip work only while you hold Fn or Option.",
@@ -193,25 +211,6 @@ struct SettingsView: View {
                 detail: "Use the left edge for volume and the right edge for brightness.",
                 isOn: $store.settings.swapSides
             )
-
-            LabeledContent("Edge width") {
-                HStack(spacing: 10) {
-                    Slider(
-                        value: Binding(
-                            get: { Double(store.settings.edgeWidth) },
-                            // Rounded here, not with step:, which draws a tick per step.
-                            set: { store.settings.edgeWidth = Float(($0 * 100).rounded() / 100) }
-                        ),
-                        in: 0.03...0.15
-                    )
-                    .labelsHidden()
-
-                    Text("\(Int((store.settings.edgeWidth * 100).rounded()))%")
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .frame(width: 36, alignment: .trailing)
-                }
-            }
 
             LabeledContent("Active area") {
                 SegmentPicker(
@@ -251,6 +250,12 @@ struct SettingsView: View {
             }
 
             // Every corner with this action shares one shortcut and one key combo.
+            if let action, action == .shortcut || action == .keyCombo,
+               let other = Corner.allCases.first(where: { $0 != corner && store.settings.cornerActions[$0.rawValue] == action }) {
+                Text("Shared with the \(other.displayName.lowercased()) corner.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             if action == .shortcut {
                 LabeledContent("Shortcut name") {
                     TextField("Shortcut name", text: $store.settings.shortcutName, prompt: Text("Shortcut name"))
