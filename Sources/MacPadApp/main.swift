@@ -23,6 +23,12 @@ if let index = CommandLine.arguments.firstIndex(of: "--onboarding-shot"),
     exit(SelfTest.onboardingShot(to: CommandLine.arguments[index + 1], page: page))
 }
 
+if let index = CommandLine.arguments.firstIndex(of: "--hud-shot"),
+   index + 1 < CommandLine.arguments.count {
+    let vertical = CommandLine.arguments.dropFirst(index + 2).first == "vertical"
+    exit(SelfTest.hudShot(to: CommandLine.arguments[index + 1], vertical: vertical))
+}
+
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

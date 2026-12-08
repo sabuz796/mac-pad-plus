@@ -10,6 +10,10 @@ final class HUDView: NSView {
     private let valueView = NSTextField(labelWithString: "")
     private var segmentLayers: [CALayer] = []
     private let segmentCount = 16
+    /// A tall HUD for the side edges: icon on top, level bottom to top.
+    var vertical = false {
+        didSet { needsLayout = true }
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -67,6 +71,12 @@ final class HUDView: NSView {
     override func layout() {
         super.layout()
         background.frame = bounds
+        segmentsView.frame = bounds
+        if vertical {
+            layoutVertical()
+            return
+        }
+        valueView.alignment = .right
 
         let iconSize: CGFloat = 20
         iconView.frame = NSRect(
@@ -99,13 +109,39 @@ final class HUDView: NSView {
             height: 18
         )
 
-        segmentsView.frame = bounds
         for (index, layer) in segmentLayers.enumerated() {
             layer.frame = CGRect(
                 x: left + CGFloat(index) * (segmentWidth + gap),
                 y: y,
                 width: segmentWidth,
                 height: height
+            )
+        }
+    }
+
+    private func layoutVertical() {
+        let iconSize: CGFloat = 20
+        iconView.frame = NSRect(
+            x: (bounds.width - iconSize) / 2,
+            y: bounds.height - 22 - iconSize,
+            width: iconSize,
+            height: iconSize
+        )
+
+        valueView.alignment = .center
+        valueView.frame = NSRect(x: 0, y: 18, width: bounds.width, height: 18)
+
+        let bottom: CGFloat = 48
+        let top = bounds.height - 56
+        let gap: CGFloat = 3
+        let segmentHeight = (top - bottom - gap * CGFloat(segmentCount - 1)) / CGFloat(segmentCount)
+        let width: CGFloat = 26
+        for (index, layer) in segmentLayers.enumerated() {
+            layer.frame = CGRect(
+                x: (bounds.width - width) / 2,
+                y: bottom + CGFloat(index) * (segmentHeight + gap),
+                width: width,
+                height: segmentHeight
             )
         }
     }
@@ -181,18 +217,27 @@ final class HUDPanel: NSPanel {
         hudView.setOpaque(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
     }
 
-    func show(level: Float, symbol: String, duration: TimeInterval) {
+    /// `placement` is the screen side: `HUDPosition.placement(for:)` picks it.
+    func show(level: Float, symbol: String, duration: TimeInterval, placement: MacPadCore.Edge = .bottom) {
+        setVertical(placement == .left || placement == .right)
         hudView.update(level: level, symbol: symbol)
-        present(duration: duration)
+        present(duration: duration, placement: placement)
     }
 
     func showMessage(symbol: String, text: String, duration: TimeInterval) {
+        setVertical(false)
         hudView.update(messageSymbol: symbol, text: text)
-        present(duration: duration)
+        present(duration: duration, placement: .bottom)
     }
 
-    private func present(duration: TimeInterval) {
-        position()
+    private func setVertical(_ vertical: Bool) {
+        guard hudView.vertical != vertical else { return }
+        hudView.vertical = vertical
+        setContentSize(vertical ? NSSize(width: 72, height: 260) : NSSize(width: 260, height: 86))
+    }
+
+    private func present(duration: TimeInterval, placement: MacPadCore.Edge) {
+        position(placement)
 
         hideWorkItem?.cancel()
         token += 1
@@ -236,14 +281,23 @@ final class HUDPanel: NSPanel {
         })
     }
 
-    private func position() {
+    private func position(_ placement: MacPadCore.Edge) {
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main
         guard let screen else { return }
         let visible = screen.visibleFrame
-        setFrameOrigin(NSPoint(
-            x: visible.midX - frame.width / 2,
-            y: visible.minY + 72
-        ))
+        let inset: CGFloat = 24
+        let origin: NSPoint
+        switch placement {
+        case .bottom:
+            origin = NSPoint(x: visible.midX - frame.width / 2, y: visible.minY + 72)
+        case .top:
+            origin = NSPoint(x: visible.midX - frame.width / 2, y: visible.maxY - inset - frame.height)
+        case .left:
+            origin = NSPoint(x: visible.minX + inset, y: visible.midY - frame.height / 2)
+        case .right:
+            origin = NSPoint(x: visible.maxX - inset - frame.width, y: visible.midY - frame.height / 2)
+        }
+        setFrameOrigin(origin)
     }
 }

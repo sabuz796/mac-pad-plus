@@ -195,6 +195,37 @@ enum SelfTest {
     }
 
     /// MACPAD_SHOT_APPEARANCE=light renders the light appearance.
+    /// Renders the level HUD off-screen. The blur needs a real window, so
+    /// the shot uses the Reduce Transparency fill.
+    static func hudShot(to path: String, vertical: Bool) -> Int32 {
+        _ = NSApplication.shared
+        let size = vertical ? NSSize(width: 72, height: 260) : NSSize(width: 260, height: 86)
+        let hud = HUDView(frame: NSRect(origin: .zero, size: size))
+        hud.appearance = NSAppearance(named: .darkAqua)
+        hud.vertical = vertical
+        hud.setOpaque(true)
+        hud.update(level: 0.62, symbol: "sun.max.fill")
+        hud.layoutSubtreeIfNeeded()
+
+        guard let rep = hud.bitmapImageRepForCachingDisplay(in: hud.bounds) else {
+            print("hud shot: no bitmap rep")
+            return 1
+        }
+        hud.cacheDisplay(in: hud.bounds, to: rep)
+        guard let data = rep.representation(using: .png, properties: [:]) else {
+            print("hud shot: no png data")
+            return 1
+        }
+        do {
+            try data.write(to: URL(fileURLWithPath: path))
+            print("hud shot: wrote \(path)")
+            return 0
+        } catch {
+            print("hud shot: \(error)")
+            return 1
+        }
+    }
+
     private static func shotAppearance() -> NSAppearance? {
         ProcessInfo.processInfo.environment["MACPAD_SHOT_APPEARANCE"] == "light"
             ? NSAppearance(named: .aqua)

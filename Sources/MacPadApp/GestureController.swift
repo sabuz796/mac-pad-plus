@@ -243,7 +243,12 @@ final class GestureController {
                     // so the HUD matches the panel and onboarding readouts.
                     if settings.hudEnabled {
                         let symbol = target == .brightness ? "sun.max.fill" : "speaker.wave.2.fill"
-                        self.hud.show(level: systemValue, symbol: symbol, duration: settings.hudDuration)
+                        self.hud.show(
+                            level: systemValue,
+                            symbol: symbol,
+                            duration: settings.hudDuration,
+                            placement: settings.hudPosition.placement(for: edge)
+                        )
                     }
                 }
             }
@@ -595,7 +600,12 @@ final class GestureController {
             let atLimit = segment == 0 || segment == mapper.segments
             if settings.hudEnabled {
                 DispatchQueue.main.async { [weak self] in
-                    self?.hud.show(level: value, symbol: "keyboard.fill", duration: settings.hudDuration)
+                    self?.hud.show(
+                        level: value,
+                        symbol: "keyboard.fill",
+                        duration: settings.hudDuration,
+                        placement: settings.hudPosition.placement(for: .top)
+                    )
                 }
             }
             DispatchQueue.main.async { [weak self] in
