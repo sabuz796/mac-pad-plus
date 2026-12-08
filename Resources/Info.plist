@@ -36,6 +36,8 @@
     <true/>
     <key>SUFeedURL</key>
     <string>https://github.com/sabuz796/mac-pad-plus/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>CrCSu7uzg5jJxnqCMzoVe6CKYYV2kszridR0Ew4A2Qo=</string>
     <key>SUScheduledCheckInterval</key>
     <integer>604800</integer>
 </dict>
