@@ -163,28 +163,8 @@ struct OnboardingView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
 
-            LevelCard(brightness: model.brightness, volume: model.volume)
-                .frame(maxWidth: 380)
-
-            HStack(spacing: 14) {
-                HStack(spacing: 5) {
-                    RailGlyph(edge: .left, tint: Color(nsColor: .systemYellow))
-                    Text("Brightness")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                HStack(spacing: 5) {
-                    RailGlyph(edge: .right, tint: .primary)
-                    Text("Volume")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            HStack(spacing: 18) {
-                edgeIndicator("Left edge", active: model.lastGestureEdge == .left)
-                edgeIndicator("Right edge", active: model.lastGestureEdge == .right)
-            }
+            LiveTrackpadView(model: model, settings: store.settings)
+                .frame(width: 340, height: 210)
 
             if model.lastGestureEdge == nil {
                 Text("No edge detected yet. Check the permission, then try again.")
@@ -202,7 +182,7 @@ struct OnboardingView: View {
             CornerTutorialView()
                 .frame(width: 360, height: 170)
 
-            Text("Double-tap a corner to run its action. Pick one per corner on the Corners page. Thirteen actions include Mute, Lock screen, Screenshot, media keys, and Shortcuts. Top-right mutes by default.")
+            Text("Double-tap a corner to run its action. Pick one per corner on the Trackpad page in Settings. Thirteen actions include Mute, Lock screen, Screenshot, media keys, and Shortcuts. Top-right mutes by default.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 500)
@@ -223,17 +203,6 @@ struct OnboardingView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 420)
-        }
-    }
-
-    private func edgeIndicator(_ title: String, active: Bool) -> some View {
-        HStack(spacing: 6) {
-            Circle()
-                .fill(active ? appleGreen : Color.secondary.opacity(0.25))
-                .frame(width: 8, height: 8)
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
     }
 }
