@@ -64,100 +64,19 @@ final class VolumeService {
         return result == noErr ? device : nil
     }
 
-    private func elements() -> [AudioObjectPropertyElement] {
-        [
-            kAudioObjectPropertyElementMain,
-            AudioObjectPropertyElement(1),
-            AudioObjectPropertyElement(2)
-        ]
-    }
-
     private func volumeScalar(device: AudioDeviceID) -> Float? {
-        for element in elements() {
-            var address = AudioObjectPropertyAddress(
-                mSelector: kAudioDevicePropertyVolumeScalar,
-                mScope: kAudioDevicePropertyScopeOutput,
-                mElement: element
-            )
-            var value: Float32 = 0
-            var size = UInt32(MemoryLayout<Float32>.size)
-            if AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr {
-                return value
-            }
-        }
-        return nil
+        AudioChannels.read(kAudioDevicePropertyVolumeScalar, scope: kAudioDevicePropertyScopeOutput, device: device, initial: Float32(0))
     }
 
     private func setVolumeScalar(device: AudioDeviceID, value: Float) -> Bool {
-        // Master-less devices expose one element per channel, so once the
-        // master write fails, every remaining element needs the write too.
-        var wroteAny = false
-        for (index, element) in elements().enumerated() {
-            var address = AudioObjectPropertyAddress(
-                mSelector: kAudioDevicePropertyVolumeScalar,
-                mScope: kAudioDevicePropertyScopeOutput,
-                mElement: element
-            )
-            var newValue = value
-            if AudioObjectSetPropertyData(
-                device,
-                &address,
-                0,
-                nil,
-                UInt32(MemoryLayout<Float>.size),
-                &newValue
-            ) == noErr {
-                // A master write covers every channel.
-                if index == 0 {
-                    return true
-                }
-                wroteAny = true
-            }
-        }
-        return wroteAny
+        AudioChannels.write(kAudioDevicePropertyVolumeScalar, scope: kAudioDevicePropertyScopeOutput, device: device, value: value)
     }
 
     private func mute(device: AudioDeviceID) -> Bool? {
-        for element in elements() {
-            var address = AudioObjectPropertyAddress(
-                mSelector: kAudioDevicePropertyMute,
-                mScope: kAudioDevicePropertyScopeOutput,
-                mElement: element
-            )
-            var value: UInt32 = 0
-            var size = UInt32(MemoryLayout<UInt32>.size)
-            if AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr {
-                return value != 0
-            }
-        }
-        return nil
+        AudioChannels.read(kAudioDevicePropertyMute, scope: kAudioDevicePropertyScopeOutput, device: device, initial: UInt32(0)).map { $0 != 0 }
     }
 
     private func setMute(device: AudioDeviceID, muted: Bool) -> Bool {
-        // Same rule as setVolumeScalar: a device with per-channel mute only
-        // needs every channel written, or one channel stays live.
-        var wroteAny = false
-        for (index, element) in elements().enumerated() {
-            var address = AudioObjectPropertyAddress(
-                mSelector: kAudioDevicePropertyMute,
-                mScope: kAudioDevicePropertyScopeOutput,
-                mElement: element
-            )
-            var value: UInt32 = muted ? 1 : 0
-            if AudioObjectSetPropertyData(
-                device,
-                &address,
-                0,
-                nil,
-                UInt32(MemoryLayout<UInt32>.size),
-                &value
-            ) == noErr {
-                if index == 0 {
-                    return true
-                }
-                wroteAny = true
-            }
-        }
-        return wroteAny
+        AudioChannels.write(kAudioDevicePropertyMute, scope: kAudioDevicePropertyScopeOutput, device: device, value: UInt32(muted ? 1 : 0))
     }
 }

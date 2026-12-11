@@ -190,95 +190,15 @@ final class AudioRoutingService {
     }
 
     private func isMuted(device: AudioDeviceID) -> Bool? {
-        inputValue(kAudioDevicePropertyMute, device: device, initial: UInt32(0)).map { $0 != 0 }
+        AudioChannels.read(kAudioDevicePropertyMute, scope: kAudioDevicePropertyScopeInput, device: device, initial: UInt32(0)).map { $0 != 0 }
     }
 
     private func setMuted(device: AudioDeviceID, muted: Bool) -> Bool {
-        setInputValue(kAudioDevicePropertyMute, device: device, value: UInt32(muted ? 1 : 0))
+        AudioChannels.write(kAudioDevicePropertyMute, scope: kAudioDevicePropertyScopeInput, device: device, value: UInt32(muted ? 1 : 0))
     }
 
     private func inputVolume(device: AudioDeviceID) -> Float? {
-        inputValue(kAudioDevicePropertyVolumeScalar, device: device, initial: Float32(0))
-    }
-
-    /// The master, then every input channel the device has. A multi-input
-    /// interface with no master needs each channel written, not just two.
-    private func elements(device: AudioDeviceID) -> [AudioObjectPropertyElement] {
-        // A mono mic has one channel; asking for a second would read as a failed write.
-        let count = max(inputChannelCount(device: device), 1)
-        return [kAudioObjectPropertyElementMain] + (1...count).map { AudioObjectPropertyElement($0) }
-    }
-
-    private func inputChannelCount(device: AudioDeviceID) -> Int {
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioDevicePropertyStreamConfiguration,
-            mScope: kAudioDevicePropertyScopeInput,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        var size: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size) == noErr, size > 0 else { return 0 }
-        let raw = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
-        defer { raw.deallocate() }
-        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, raw) == noErr else { return 0 }
-        let buffers = UnsafeMutableAudioBufferListPointer(raw.assumingMemoryBound(to: AudioBufferList.self))
-        return buffers.reduce(0) { $0 + Int($1.mNumberChannels) }
-    }
-
-    // Some mics expose mute and volume per channel only, with no master.
-    // Same rule as VolumeService: read the master, else the first channel
-    // that answers.
-    private func inputValue<T: BitwiseCopyable>(
-        _ selector: AudioObjectPropertySelector,
-        device: AudioDeviceID,
-        initial: T
-    ) -> T? {
-        for element in elements(device: device) {
-            var address = AudioObjectPropertyAddress(
-                mSelector: selector,
-                mScope: kAudioDevicePropertyScopeInput,
-                mElement: element
-            )
-            var value = initial
-            var size = UInt32(MemoryLayout<T>.size)
-            if AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr {
-                return value
-            }
-        }
-        return nil
-    }
-
-    // Write the master, else every channel, so no channel stays live.
-    // Success only when the master or every channel took the write: a partial
-    // mute must not show "Mic muted".
-    private func setInputValue<T: BitwiseCopyable>(
-        _ selector: AudioObjectPropertySelector,
-        device: AudioDeviceID,
-        value: T
-    ) -> Bool {
-        var wroteAll = true
-        for (index, element) in elements(device: device).enumerated() {
-            var address = AudioObjectPropertyAddress(
-                mSelector: selector,
-                mScope: kAudioDevicePropertyScopeInput,
-                mElement: element
-            )
-            var newValue = value
-            if AudioObjectSetPropertyData(
-                device,
-                &address,
-                0,
-                nil,
-                UInt32(MemoryLayout<T>.size),
-                &newValue
-            ) == noErr {
-                if index == 0 {
-                    return true
-                }
-            } else if index > 0 {
-                wroteAll = false
-            }
-        }
-        return wroteAll
+        AudioChannels.read(kAudioDevicePropertyVolumeScalar, scope: kAudioDevicePropertyScopeInput, device: device, initial: Float32(0))
     }
 
     private func deviceUID(device: AudioDeviceID) -> String? {
@@ -298,6 +218,74 @@ final class AudioRoutingService {
     }
 
     private func setInputVolume(device: AudioDeviceID, value: Float) -> Bool {
-        setInputValue(kAudioDevicePropertyVolumeScalar, device: device, value: value)
+        AudioChannels.write(kAudioDevicePropertyVolumeScalar, scope: kAudioDevicePropertyScopeInput, device: device, value: value)
+    }
+}
+
+/// Mute and volume for one scope (input or output). Some devices expose
+/// them per channel only, with no master, so every real channel counts.
+enum AudioChannels {
+    /// The master, then every channel the device has in this scope.
+    private static func elements(device: AudioDeviceID, scope: AudioObjectPropertyScope) -> [AudioObjectPropertyElement] {
+        // A mono device has one channel; asking for a second would read as a failed write.
+        let count = max(channelCount(device: device, scope: scope), 1)
+        return [kAudioObjectPropertyElementMain] + (1...count).map { AudioObjectPropertyElement($0) }
+    }
+
+    private static func channelCount(device: AudioDeviceID, scope: AudioObjectPropertyScope) -> Int {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyStreamConfiguration,
+            mScope: scope,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size) == noErr, size > 0 else { return 0 }
+        let raw = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
+        defer { raw.deallocate() }
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, raw) == noErr else { return 0 }
+        let buffers = UnsafeMutableAudioBufferListPointer(raw.assumingMemoryBound(to: AudioBufferList.self))
+        return buffers.reduce(0) { $0 + Int($1.mNumberChannels) }
+    }
+
+    /// The master, else the first channel that answers.
+    static func read<T: BitwiseCopyable>(
+        _ selector: AudioObjectPropertySelector,
+        scope: AudioObjectPropertyScope,
+        device: AudioDeviceID,
+        initial: T
+    ) -> T? {
+        for element in elements(device: device, scope: scope) {
+            var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: element)
+            var value = initial
+            var size = UInt32(MemoryLayout<T>.size)
+            if AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr {
+                return value
+            }
+        }
+        return nil
+    }
+
+    // Write the master, else every channel, so no channel stays live.
+    // Success only when the master or every channel took the write: a partial
+    // mute must not show "Muted".
+    static func write<T: BitwiseCopyable>(
+        _ selector: AudioObjectPropertySelector,
+        scope: AudioObjectPropertyScope,
+        device: AudioDeviceID,
+        value: T
+    ) -> Bool {
+        var wroteAll = true
+        for (index, element) in elements(device: device, scope: scope).enumerated() {
+            var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: element)
+            var newValue = value
+            if AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<T>.size), &newValue) == noErr {
+                if index == 0 {
+                    return true
+                }
+            } else if index > 0 {
+                wroteAll = false
+            }
+        }
+        return wroteAll
     }
 }
