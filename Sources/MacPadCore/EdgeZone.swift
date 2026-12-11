@@ -66,16 +66,63 @@ public enum ActiveArea: String, CaseIterable, Codable, Hashable, Sendable {
     }
 }
 
+/// How much of the top or bottom edge works, centered: the ends do nothing.
+public enum StripArea: String, CaseIterable, Hashable, Sendable {
+    case full
+    case middleThreeQuarters
+    case middleHalf
+
+    /// Below this a swipe has no room.
+    public static let minimumWidth: Float = 0.25
+
+    public var share: Float {
+        switch self {
+        case .full: return 1
+        case .middleThreeQuarters: return 0.75
+        case .middleHalf: return 0.5
+        }
+    }
+
+    public var displayName: String {
+        switch self {
+        case .full: return "Full edge"
+        case .middleThreeQuarters: return "Middle 3/4"
+        case .middleHalf: return "Middle 1/2"
+        }
+    }
+
+    /// The preset this share matches, or nil for one edited by hand.
+    public static func preset(for share: Float) -> StripArea? {
+        allCases.first { abs($0.share - share) < 0.005 }
+    }
+}
+
 public struct EdgeZone: Equatable, Sendable {
     public var width: Float
     /// Share of each side edge, from the bottom, where a slide can start.
     public var activeHeight: Float
     public var cornerSize: Float
+    /// Share of the top and the bottom edge, centered, that works.
+    public var topActiveWidth: Float
+    public var bottomActiveWidth: Float
+    /// The edge that swipes and double-taps media; the other of top and
+    /// bottom slides the keyboard light (Swap top and bottom).
+    public var mediaEdge: Edge
 
-    public init(width: Float = 0.05, activeHeight: Float = 1, cornerSize: Float = 0.08) {
+    public init(
+        width: Float = 0.05,
+        activeHeight: Float = 1,
+        cornerSize: Float = 0.08,
+        topActiveWidth: Float = 1,
+        bottomActiveWidth: Float = 1,
+        mediaEdge: Edge = .bottom
+    ) {
         self.width = width
         self.activeHeight = activeHeight
         self.cornerSize = cornerSize
+        self.topActiveWidth = topActiveWidth
+        self.bottomActiveWidth = bottomActiveWidth
+        self.mediaEdge = mediaEdge
     }
 
     public init(width: Float = 0.05, activeArea: ActiveArea, cornerSize: Float = 0.08) {
@@ -105,12 +152,16 @@ public struct EdgeZone: Equatable, Sendable {
             return .right
         }
         if y >= 1 - width {
-            return .top
+            return Self.inMiddle(x, share: topActiveWidth) ? .top : nil
         }
         if y <= width {
-            return .bottom
+            return Self.inMiddle(x, share: bottomActiveWidth) ? .bottom : nil
         }
         return nil
+    }
+
+    private static func inMiddle(_ x: Float, share: Float) -> Bool {
+        abs(x - 0.5) <= share / 2
     }
 
     /// The ends of a side edge, past the side band: the corner and the gap

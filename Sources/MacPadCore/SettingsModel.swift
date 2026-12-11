@@ -196,6 +196,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var hudPosition: HUDPosition
     public var muteBuzz: Bool
     public var mediaStripEnabled: Bool
+    /// Media on the top edge and the keyboard light on the bottom.
+    public var swapTopBottom: Bool
+    /// Share of the top and the bottom edge, centered, that works.
+    public var topActiveWidth: Float
+    public var bottomActiveWidth: Float
     /// How far a bottom swipe seeks on YouTube: one of `skipChoices`.
     public var skipSeconds: Int
     public var cornerActions: [String: CornerAction]
@@ -208,6 +213,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var hasCompletedOnboarding: Bool
 
     public static let skipChoices = [10, 15, 30]
+
+    public var keyboardEdge: Edge { swapTopBottom ? .bottom : .top }
+    public var mediaEdge: Edge { swapTopBottom ? .top : .bottom }
 
     public init() {
         edgeWidth = 0.09
@@ -224,6 +232,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         hudPosition = .bottom
         muteBuzz = true
         mediaStripEnabled = true
+        swapTopBottom = false
+        topActiveWidth = 1
+        bottomActiveWidth = 1
         skipSeconds = 10
         cornerActions = ["topLeft": .sleepDisplay, "topRight": .screenSaver, "bottomRight": .lock]
         shortcutName = ""
@@ -249,6 +260,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case hudPosition
         case muteBuzz
         case mediaStripEnabled
+        case swapTopBottom
+        case topActiveWidth
+        case bottomActiveWidth
         case skipSeconds
         case cornerActions
         case shortcutName
@@ -288,6 +302,11 @@ public struct AppSettings: Codable, Equatable, Sendable {
             .flatMap(HUDPosition.init(rawValue:)) ?? defaults.hudPosition
         muteBuzz = try container.decodeIfPresent(Bool.self, forKey: .muteBuzz) ?? defaults.muteBuzz
         mediaStripEnabled = try container.decodeIfPresent(Bool.self, forKey: .mediaStripEnabled) ?? defaults.mediaStripEnabled
+        swapTopBottom = try container.decodeIfPresent(Bool.self, forKey: .swapTopBottom) ?? defaults.swapTopBottom
+        // Edited by hand, a width could leave no room or overflow the edge.
+        let strip = { (width: Float?) in min(max(width ?? 1, StripArea.minimumWidth), 1) }
+        topActiveWidth = strip(try container.decodeIfPresent(Float.self, forKey: .topActiveWidth))
+        bottomActiveWidth = strip(try container.decodeIfPresent(Float.self, forKey: .bottomActiveWidth))
         skipSeconds = try container.decodeIfPresent(Int.self, forKey: .skipSeconds)
             .flatMap { Self.skipChoices.contains($0) ? $0 : nil } ?? defaults.skipSeconds
         // An action this build does not know (from a newer or older build) is

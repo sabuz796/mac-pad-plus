@@ -561,6 +561,38 @@ final class GestureEngineTests: XCTestCase {
         _ = engine.process(frame: TouchFrame(samples: [moved], timestamp: 1.1), fine: false, edges: EdgeZone())
         XCTAssertEqual(engine.slideY ?? 0, 0.42, accuracy: 0.0001)
     }
+    // MARK: Swap top and bottom (owner, 2026-12-12)
+
+    private let swapped = EdgeZone(mediaEdge: .top)
+
+    func testSwappedTopEdgeSwipesMedia() {
+        let out = run(GestureEngine(), [(.began, 0.4, 0.97, 1), (.moved, 0.55, 0.97, 1.05), (.ended, 0.7, 0.97, 1.10)], edges: swapped)
+        XCTAssertEqual(out[0], [.began(.top)])
+        XCTAssertEqual(out[1], [], "a media swipe moves nothing while the finger is down")
+        XCTAssertEqual(out[2], [.mediaSwipe(.next)])
+    }
+
+    func testSwappedTopEdgeDoubleTapPlaysOrPauses() {
+        let out = run(GestureEngine(), [(.began, 0.5, 0.97, 1), (.ended, 0.5, 0.97, 1.05), (.began, 0.5, 0.97, 1.20), (.ended, 0.5, 0.97, 1.25)], edges: swapped)
+        XCTAssertEqual(out.last, [.mediaDoubleTap])
+    }
+
+    func testSwappedBottomEdgeSlidesUpAndDown() {
+        let out = run(GestureEngine(), [(.began, 0.5, 0.02, 1), (.moved, 0.5, 0.10, 1.10), (.moved, 0.5, 0.20, 1.20)], edges: swapped)
+        XCTAssertEqual(out[0], [.began(.bottom)])
+        assertMoved(out[2], edge: .bottom, delta: 0.13, fine: false)
+    }
+
+    func testUnswappedBottomEdgeStillSwipesMedia() {
+        let out = run(GestureEngine(), [(.began, 0.4, 0.02, 1), (.moved, 0.55, 0.02, 1.05), (.ended, 0.7, 0.02, 1.10)])
+        XCTAssertEqual(out[2], [.mediaSwipe(.next)])
+    }
+
+    func testTouchOutsideTheTopActiveAreaStartsNothing() {
+        let narrow = EdgeZone(topActiveWidth: 0.5)
+        let out = run(GestureEngine(), [(.began, 0.2, 0.97, 1), (.moved, 0.2, 0.80, 1.10), (.ended, 0.2, 0.80, 1.20)], edges: narrow)
+        XCTAssertEqual(out.flatMap { $0 }, [])
+    }
 }
 
 /// A small fixed-seed generator so the random test fails the same way every run.

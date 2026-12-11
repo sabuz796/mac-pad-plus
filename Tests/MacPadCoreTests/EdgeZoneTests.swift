@@ -76,4 +76,21 @@ final class ActiveHeightTests: XCTestCase {
         XCTAssertEqual(ActiveArea.preset(for: 0.5), .lowerHalf)
         XCTAssertNil(ActiveArea.preset(for: 0.62))
     }
+
+    func testTopAndBottomActiveAreasAreCentered() {
+        let zone = EdgeZone(width: 0.05, topActiveWidth: 0.5, bottomActiveWidth: 0.75)
+        XCTAssertEqual(zone.edge(at: CGPoint(x: 0.5, y: 0.97)), .top)
+        XCTAssertEqual(zone.edge(at: CGPoint(x: 0.74, y: 0.97)), .top)
+        XCTAssertNil(zone.edge(at: CGPoint(x: 0.2, y: 0.97)), "outside the middle half")
+        XCTAssertNil(zone.edge(at: CGPoint(x: 0.8, y: 0.97)))
+        XCTAssertEqual(zone.edge(at: CGPoint(x: 0.13, y: 0.02)), .bottom)
+        XCTAssertNil(zone.edge(at: CGPoint(x: 0.10, y: 0.02)), "outside the middle 3/4")
+        XCTAssertNil(zone.edge(at: CGPoint(x: 0.90, y: 0.02)))
+    }
+
+    func testFullTopAndBottomCoverTheWholeEdge() {
+        let zone = EdgeZone(width: 0.05)
+        XCTAssertEqual(zone.edge(at: CGPoint(x: 0.10, y: 0.97)), .top)
+        XCTAssertEqual(zone.edge(at: CGPoint(x: 0.90, y: 0.02)), .bottom)
+    }
 }

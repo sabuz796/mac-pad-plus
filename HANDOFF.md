@@ -56,6 +56,7 @@
 - Ad-hoc builds lose Accessibility on every rebuild. A local self-signed certificate keeps the grant; README explains the setup.
 
 ## Decisions + why
+- Swap top and bottom (`AppSettings.swapTopBottom`, `EdgeZone.mediaEdge`) and centered Active areas for top and bottom (`topActiveWidth`, `bottomActiveWidth`, presets in `StripArea`). Owner, 2026-12-12: like the side edges. Presets only; map drag handles for them left out (about twice the map work).
 - Bottom double-tap sends K (YouTube) or Space (Facebook reel, Watch or video page) to the front browser tab (`YouTubeTarget.playPauseKey`), because the system play/pause goes to the tab the browser picks. Another app playing keeps the system command. Facebook is matched by the AX page address (`AXURL` of the web area, measured in Firefox), not the title. Feed with nothing playing: nothing is sent (owner test 2026-12-12).
 - A bottom swipe on Facebook shows "Can't skip here" when sound comes only from the front browser (`YouTubeTarget.cannotSkip`, CoreAudio process list, macOS 14.2+). Owner, 2026-12-11: no Facebook seeking (it needs a browser developer setting); just no false "Next". Firefox measured; Chrome and Safari sound processes inferred.
 - Side slides can start at the edge ends (corner and gap, side column only, up to the active height) after a 0.05 move up or down (`EdgeZone.sideEnd`, `GestureEngine.sideEndStartDistance`). Owner, 2026-12-11: Full must mean the whole edge. A tap there stays a corner tap; a finger that rested before typing never converts.

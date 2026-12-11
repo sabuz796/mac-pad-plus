@@ -198,4 +198,33 @@ final class NewSettingsTests: XCTestCase {
         XCTAssertTrue(RequiredKey.shift.isHeld(flags: shift))
         XCTAssertFalse(RequiredKey.fn.isHeld(flags: 0))
     }
+
+    func testTopAndBottomDefaults() throws {
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        XCTAssertFalse(decoded.swapTopBottom)
+        XCTAssertEqual(decoded.topActiveWidth, 1)
+        XCTAssertEqual(decoded.bottomActiveWidth, 1)
+        XCTAssertEqual(decoded.keyboardEdge, .top)
+        XCTAssertEqual(decoded.mediaEdge, .bottom)
+    }
+
+    func testSwapMovesMediaToTheTop() {
+        var settings = AppSettings()
+        settings.swapTopBottom = true
+        XCTAssertEqual(settings.keyboardEdge, .bottom)
+        XCTAssertEqual(settings.mediaEdge, .top)
+    }
+
+    func testHandEditedStripWidthsAreClamped() throws {
+        let json = #"{"topActiveWidth": 0.01, "bottomActiveWidth": 7}"#
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.topActiveWidth, StripArea.minimumWidth)
+        XCTAssertEqual(decoded.bottomActiveWidth, 1)
+    }
+
+    func testStripAreaPresets() {
+        XCTAssertEqual(StripArea.allCases.map(\.share), [1, 0.75, 0.5])
+        XCTAssertEqual(StripArea.preset(for: 0.75), .middleThreeQuarters)
+        XCTAssertNil(StripArea.preset(for: 0.6))
+    }
 }

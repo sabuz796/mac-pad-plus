@@ -214,9 +214,9 @@ struct OnboardingView: View {
                 edgeCheck("Left edge", done: triedEdges.contains(.left))
                 edgeCheck("Right edge", done: triedEdges.contains(.right))
                 if model.keyboardAvailable {
-                    edgeCheck("Keyboard light", done: triedEdges.contains(.top))
+                    edgeCheck("Keyboard light", done: triedEdges.contains(store.settings.keyboardEdge))
                 }
-                edgeCheck("Media", done: triedEdges.contains(.bottom))
+                edgeCheck("Media", done: triedEdges.contains(store.settings.mediaEdge))
             }
 
             // An error only when the trackpad really cannot be read. The line

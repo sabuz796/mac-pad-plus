@@ -81,9 +81,9 @@ struct LiveTrackpadView: View {
                 // A bar shows while off too, dimmed, so the gesture is never
                 // hidden. A Mac with no keyboard light has no top bar.
                 if model.keyboardAvailable {
-                    edgeBar(.top, on: keyboardOn, size: size)
+                    edgeBar(settings.keyboardEdge, on: keyboardOn, size: size)
                 }
-                edgeBar(.bottom, on: settings.mediaStripEnabled, size: size)
+                edgeBar(settings.mediaEdge, on: settings.mediaStripEnabled, size: size)
 
                 // Corners only in Settings: on the panel a Mute glyph read as
                 // "sound is muted" next to the volume readout.
@@ -192,9 +192,12 @@ struct LiveTrackpadView: View {
                 .opacity(shown(.left, 1))
             outline(side, sideHeight).position(x: size.width - side / 2, y: sideMid)
                 .opacity(shown(.right, 1))
-            outline(size.width - 2 * topInset, strip).position(x: size.width / 2, y: strip / 2)
+            // Centered: the top and bottom active areas leave the ends free.
+            outline(min(size.width - 2 * topInset, size.width * CGFloat(settings.topActiveWidth)), strip)
+                .position(x: size.width / 2, y: strip / 2)
                 .opacity(shown(.top, 0.75))
-            outline(size.width - 2 * bottomInset, strip).position(x: size.width / 2, y: size.height - strip / 2)
+            outline(min(size.width - 2 * bottomInset, size.width * CGFloat(settings.bottomActiveWidth)), strip)
+                .position(x: size.width / 2, y: size.height - strip / 2)
                 .opacity(shown(.bottom, 0.75))
         }
         .animation(reduceMotion || dragging || draggingWidth ? nil : Motion.glide, value: widthShare)
@@ -301,9 +304,13 @@ struct LiveTrackpadView: View {
     /// yellow stays brightness and blue stays selection.
     private func edgeBar(_ edge: MacPadCore.Edge, on: Bool, size: CGSize) -> some View {
         let live = liveEdge == edge
-        let label = edge == .top ? "Top edge, keyboard backlight" : "Bottom edge, media strip"
+        // Swap top and bottom moves the keyboard light and media between edges.
+        let isKeyboard = edge == settings.keyboardEdge
+        let label = (edge == .top ? "Top edge, " : "Bottom edge, ") + (isKeyboard ? "keyboard backlight" : "media strip")
         // The media strip is a zone, not a level, so it is short and quiet.
-        let width = size.width * (edge == .top ? 0.56 : 0.36)
+        // A narrower active area draws a shorter bar.
+        let share = CGFloat(edge == .top ? settings.topActiveWidth : settings.bottomActiveWidth)
+        let width = size.width * (isKeyboard ? 0.56 : 0.36) * share
         return ZStack {
             pick(.edge(edge), label: label + (on ? "" : ", off")) {
                 Capsule()
@@ -316,8 +323,8 @@ struct LiveTrackpadView: View {
 
             // The bar alone did not say what it does.
             Label(
-                (edge == .top ? "Keyboard" : "Media") + (on ? "" : " · Off"),
-                systemImage: edge == .top ? "keyboard" : "playpause.fill"
+                (isKeyboard ? "Keyboard" : "Media") + (on ? "" : " · Off"),
+                systemImage: isKeyboard ? "keyboard" : "playpause.fill"
             )
             .font(.system(size: 10, weight: .medium))
             .foregroundStyle(.secondary)
@@ -522,9 +529,9 @@ struct LiveTrackpadView: View {
             "\(settings.swapSides ? "Left" : "Right") edge volume, \(model.volumeMuted ? "muted" : "\(volume) percent")"
         ]
         if model.keyboardAvailable {
-            parts.append("Top edge keyboard light, \(keyboardOn ? "on" : "off")")
+            parts.append("\(settings.swapTopBottom ? "Bottom" : "Top") edge keyboard light, \(keyboardOn ? "on" : "off")")
         }
-        parts.append("Bottom edge media, \(settings.mediaStripEnabled ? "on" : "off")")
+        parts.append("\(settings.swapTopBottom ? "Top" : "Bottom") edge media, \(settings.mediaStripEnabled ? "on" : "off")")
         for corner in Corner.allCases {
             if let action = settings.cornerActions[corner.rawValue] {
                 parts.append("\(corner.displayName) corner \(action.displayName)")

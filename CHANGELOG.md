@@ -5,6 +5,7 @@ All notable changes to MacPad+ are listed here.
 ## [Unreleased]
 
 ### Added
+- Swap top and bottom: put media on the top edge and the keyboard light on the bottom, where you push up to brighten it and pull down to dim it. The top and the bottom edge each get an Active area too: Full edge, Middle 3/4 or Middle 1/2, centered, so the ends do nothing. The map moves its labels and draws the active part.
 - Drag the blue handle on a side rail of the Trackpad map to set the active area to any height. It snaps to the Full, 3/4, 1/2 and 1/4 presets. The map in the panel, in onboarding and in Settings shows the part that does nothing as a dashed outline.
 - Video skip: pick how far a bottom swipe jumps in a YouTube video: 10 s (the default), 15 s or 30 s.
 - Brightness, volume and the keyboard light move from their current level. At 50%, a slide up goes above 50% and a slide down goes below it, at the same speed wherever your finger lands on the edge.

@@ -311,44 +311,85 @@ struct SettingsView: View {
                     }
                 }
             }
-        case .top:
-            Section("Top edge") {
-                gestureRow(
-                    "keyboard",
-                    "Keyboard light",
-                    detail: model.keyboardAvailable
-                        ? "Pull down from the top to brighten the light, push back up to dim it."
-                        : "This Mac has no keyboard light.",
-                    // No switch that reads On for a light that is not there.
-                    isOn: model.keyboardAvailable ? $store.settings.keyboardEdgeEnabled : nil,
-                    status: "Not available"
-                )
-            }
-        case .bottom:
-            Section("Bottom edge") {
-                gestureRow(
-                    "playpause.fill",
-                    "Media",
-                    detail: "While something plays, swipe for the next or previous track, or to skip on YouTube. Double-tap to play or pause.",
-                    isOn: $store.settings.mediaStripEnabled
-                )
-                if store.settings.mediaStripEnabled {
-                    LabeledContent {
-                        SegmentPicker(
-                            title: "Video skip",
-                            options: AppSettings.skipChoices,
-                            selection: $store.settings.skipSeconds,
-                            label: { "\($0) s" }
-                        )
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Video skip")
-                            Text("How far a swipe jumps in a YouTube video.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+        case .top, .bottom:
+            let edge = selectedEdge
+            Section(edge == .top ? "Top edge" : "Bottom edge") {
+                if edge == store.settings.keyboardEdge {
+                    keyboardRow
+                } else {
+                    mediaRows
                 }
+                toggleRow(
+                    "Swap top and bottom",
+                    detail: "Use the top edge for media and the bottom edge for the keyboard light.",
+                    isOn: $store.settings.swapTopBottom
+                )
+                stripAreaRow(edge == .top ? $store.settings.topActiveWidth : $store.settings.bottomActiveWidth)
+            }
+        }
+    }
+
+    private var keyboardRow: some View {
+        gestureRow(
+            "keyboard",
+            "Keyboard light",
+            detail: model.keyboardAvailable
+                ? (store.settings.keyboardEdge == .top
+                    ? "Pull down from the top to brighten the light, push back up to dim it."
+                    : "Push up from the bottom to brighten the light, pull back down to dim it.")
+                : "This Mac has no keyboard light.",
+            // No switch that reads On for a light that is not there.
+            isOn: model.keyboardAvailable ? $store.settings.keyboardEdgeEnabled : nil,
+            status: "Not available"
+        )
+    }
+
+    @ViewBuilder
+    private var mediaRows: some View {
+        gestureRow(
+            "playpause.fill",
+            "Media",
+            detail: "While something plays, swipe for the next or previous track, or to skip on YouTube. Double-tap to play or pause.",
+            isOn: $store.settings.mediaStripEnabled
+        )
+        if store.settings.mediaStripEnabled {
+            LabeledContent {
+                SegmentPicker(
+                    title: "Video skip",
+                    options: AppSettings.skipChoices,
+                    selection: $store.settings.skipSeconds,
+                    label: { "\($0) s" }
+                )
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Video skip")
+                    Text("How far a swipe jumps in a YouTube video.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    /// The top or bottom edge's active area: the middle share works, the ends do nothing.
+    private func stripAreaRow(_ width: Binding<Float>) -> some View {
+        LabeledContent {
+            SegmentPicker(
+                title: "Active area",
+                options: StripArea.allCases.map { Optional($0) },
+                selection: Binding(
+                    get: { StripArea.preset(for: width.wrappedValue) },
+                    set: { if let area = $0 { width.wrappedValue = area.share } }
+                ),
+                label: { $0?.displayName ?? "" }
+            )
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Active area")
+                Text(width.wrappedValue >= 1 ? "Whole edge" : "Middle \(Int((width.wrappedValue * 100).rounded()))% of the edge")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
         }
     }

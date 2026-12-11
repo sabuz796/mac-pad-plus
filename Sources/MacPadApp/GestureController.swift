@@ -187,7 +187,13 @@ final class GestureController {
         }
 
         let fine = flags.contains(.maskShift) && flags.contains(.maskAlternate)
-        let zone = EdgeZone(width: settings.edgeWidth, activeHeight: settings.activeHeight)
+        let zone = EdgeZone(
+            width: settings.edgeWidth,
+            activeHeight: settings.activeHeight,
+            topActiveWidth: settings.topActiveWidth,
+            bottomActiveWidth: settings.bottomActiveWidth,
+            mediaEdge: settings.mediaEdge
+        )
         let events = engine.process(frame: frame, fine: fine, edges: zone)
 
         for event in events {
@@ -201,7 +207,7 @@ final class GestureController {
             // Checked once per slide: isKeyboardEdge runs on every frame.
             // A blocked slide is not an active gesture, so no watchdog fires
             // mid-touch to hide the HUD or restart the slide.
-            if edge == .top, settings.keyboardEdgeEnabled, keyboard.isAvailable {
+            if edge == settings.keyboardEdge, settings.keyboardEdgeEnabled, keyboard.isAvailable {
                 // Only the key fallback needs Accessibility; the setter does not.
                 keyboardTrusted = keyboard.canSet || AXIsProcessTrusted()
                 if !keyboardTrusted {
@@ -302,8 +308,8 @@ final class GestureController {
             let forward = direction == .next
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                // Lights the bottom bar and the onboarding check.
-                self.model.lastGestureEdge = .bottom
+                // Lights the media bar and the onboarding check.
+                self.model.lastGestureEdge = settings.mediaEdge
                 self.nowPlaying.check { playing in
                     guard playing else {
                         // Shown with the HUD off too: it is the only sign the swipe was read.
@@ -318,7 +324,7 @@ final class GestureController {
             guard settings.mediaStripEnabled else { return }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                self.model.lastGestureEdge = .bottom
+                self.model.lastGestureEdge = settings.mediaEdge
                 let sent = self.browserSkip.playPause(soundSources: self.nowPlaying.soundSources())
                 if sent == .noTarget {
                     // Shown with the HUD off too, like "No media playing".
@@ -576,14 +582,14 @@ final class GestureController {
     }
 
     private func isKeyboardEdge(_ edge: Edge, settings: AppSettings) -> Bool {
-        edge == .top
+        edge == settings.keyboardEdge
             && settings.keyboardEdgeEnabled
             && keyboard.isAvailable
             && keyboardTrusted
     }
 
     private func target(for edge: Edge, settings: AppSettings) -> LevelTarget {
-        if edge == .top {
+        if edge == settings.keyboardEdge {
             return .keyboard
         }
         let leftIsBrightness = !settings.swapSides
@@ -644,7 +650,10 @@ final class GestureController {
         // From the level at the start, like the side edges. The engine's
         // delta cannot go above the landing spot, and the top edge leaves
         // little room there, so the rise is measured from where it locked.
-        guard let y = engine.slideY else { return }
+        guard let raw = engine.slideY else { return }
+        // On the bottom edge (Swap top and bottom) the pull is mirrored: up
+        // from the edge brightens, back down dims.
+        let y = settings.keyboardEdge == .top ? raw : 1 - raw
         let anchor = keyboardAnchorY ?? y
         keyboardAnchorY = anchor
         let value = mapper.keyboardLevel(
@@ -658,7 +667,7 @@ final class GestureController {
         let smooth = mapper.quantized(value, steps: smoothSteps)
         guard abs(smooth - lastSystemValue) > 0.0001 else { return }
         lastSystemValue = smooth
-        announce(.top)
+        announce(settings.keyboardEdge)
 
         // The setter glides. The illumination keys move in 16 steps and stay
         // as the fallback for when macOS has turned the light off.
@@ -697,7 +706,7 @@ final class GestureController {
                 level: level,
                 symbol: "keyboard.fill",
                 duration: settings.hudDuration,
-                placement: settings.hudPosition.placement(for: .top)
+                placement: settings.hudPosition.placement(for: settings.keyboardEdge)
             )
         }
     }

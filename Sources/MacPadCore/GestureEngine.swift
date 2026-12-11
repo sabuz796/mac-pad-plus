@@ -228,7 +228,7 @@ public final class GestureEngine {
 
             if sample.phase == .ended {
                 state = .idle
-                return finish(tracked: tracked, dx: dx, dy: dy, at: frame.timestamp)
+                return finish(tracked: tracked, dx: dx, dy: dy, at: frame.timestamp, mediaEdge: edges.mediaEdge)
             }
 
             if active.count > 1 {
@@ -236,7 +236,7 @@ public final class GestureEngine {
                 return [.cancelled]
             }
 
-            if tracked.edge == .bottom {
+            if tracked.edge == edges.mediaEdge {
                 state = .tracking(tracked)
                 return []
             }
@@ -274,8 +274,8 @@ public final class GestureEngine {
         }
     }
 
-    private func finish(tracked: Tracked, dx: Float, dy: Float, at timestamp: Double) -> [GestureEvent] {
-        guard tracked.edge == .bottom else {
+    private func finish(tracked: Tracked, dx: Float, dy: Float, at timestamp: Double, mediaEdge: Edge) -> [GestureEvent] {
+        guard tracked.edge == mediaEdge else {
             return [.ended(tracked.edge)]
         }
 
@@ -300,7 +300,7 @@ public final class GestureEngine {
 
         // A held or moving contact is not a tap; it also ends the pending tap.
         lastBottomTapTime = -.infinity
-        return [.ended(.bottom)]
+        return [.ended(mediaEdge)]
     }
 
     private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
