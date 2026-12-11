@@ -75,7 +75,7 @@ enum SelfTest {
             initialTab: tab
         )
         let hosting = NSHostingController(rootView: view)
-        let container = NSView(frame: NSRect(origin: .zero, size: SettingsView.paneSize))
+        let container = NSView(frame: NSRect(origin: .zero, size: SettingsView.paneSize(tab: tab)))
         let appearance = shotAppearance()
         container.appearance = appearance
         container.wantsLayer = true

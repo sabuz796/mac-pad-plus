@@ -68,12 +68,14 @@ struct CornerEditor: View {
             }
 
             if let action, action.needsAccessibility, !model.permissionGranted {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "hand.raised.fill")
-                        .foregroundStyle(Color(nsColor: .systemOrange))
-                        .accessibilityHidden(true)
-                    Text("\(action.displayName) needs Accessibility.")
-                    Spacer(minLength: 0)
+                // Stacked: side by side, both were cut off in the 280 pt popover.
+                VStack(alignment: .leading, spacing: 6) {
+                    Label {
+                        Text("\(action.displayName) needs Accessibility.")
+                    } icon: {
+                        Image(systemName: "hand.raised.fill")
+                            .foregroundStyle(Color(nsColor: .systemOrange))
+                    }
                     Button("Open Accessibility Settings") {
                         model.onRequestPermission?()
                     }

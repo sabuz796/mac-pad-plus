@@ -4,7 +4,7 @@
 2026-12-11
 
 ## Branch
-`100x/live-trackpad`, pushed; `main` fast-forwarded to it. Released as v0.1.0 (2026-12-11, ad hoc, GitHub release marked latest with the zip and signed appcast.xml).
+`100x/live-trackpad`, 15+ local commits ahead of origin, not pushed. v0.1.0 was released earlier (2026-12-11, ad hoc, GitHub release marked latest with the zip and signed appcast.xml).
 
 ## State
 - MacPad+ 0.1.0 (build 1) is a working prototype. It builds and passes 79 unit tests.
@@ -25,7 +25,7 @@
 ## Next
 - The hardened build is installed and runs (2026-12-11). The owner confirmed by hand: no setup card (Accessibility kept), Sleep works. Not yet tested: a real Sparkle update.
 - Updates (Sparkle 2.10.1): the public key is in Info.plist (`SUPublicEDKey`). Not yet tested end to end: release 0.1.1 with `Scripts/release.sh`, then check that 0.1.0 finds and installs it. Expect Accessibility to drop (new ad-hoc identity); the setup card and the auto-install row tell users to remove and re-add MacPad+.
-1. Hand test passed 2026-12-11. Next: merge or push (ask first). Checklist kept for later builds:
+1. Owner hand test of the live-map redesign (Settings > Trackpad edge editor, onboarding welcome and corners pages), then push (ask first). The 0387569 build passed this list on 2026-12-11:
    - 10 slow and fast slides per side edge; lift mid-slide, add a second finger, slide off the pad. The pointer returns every time.
    - HUD at Bottom, then Beside the edge (left, right, top; Swap sides on; an external display).
    - Panel: change levels and mute with keys, then open it; numbers and "Muted" match. Setup card: revoke and grant Accessibility; the panel stays under the menu bar.

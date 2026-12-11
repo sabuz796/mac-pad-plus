@@ -106,19 +106,25 @@ struct OnboardingView: View {
     }
 
     private var welcome: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 16) {
             Text("Slide the edges")
                 .font(.system(size: 28, weight: .semibold, design: .rounded))
                 .multilineTextAlignment(.center)
 
             // The real map with your levels, not a drawing of one.
             LiveTrackpadView(model: model, settings: store.settings)
-                .frame(width: 340, height: 210)
+                .frame(width: 324, height: 200)
 
             Grid(alignment: .leading, horizontalSpacing: 28, verticalSpacing: 6) {
+                // From Swap sides, like the map above it.
                 GridRow {
-                    legend("sun.max.fill", "Left edge: brightness", yellow: true)
-                    legend("speaker.wave.2.fill", "Right edge: volume")
+                    if store.settings.swapSides {
+                        legend("speaker.wave.2.fill", "Left edge: volume")
+                        legend("sun.max.fill", "Right edge: brightness", yellow: true)
+                    } else {
+                        legend("sun.max.fill", "Left edge: brightness", yellow: true)
+                        legend("speaker.wave.2.fill", "Right edge: volume")
+                    }
                 }
                 GridRow {
                     if model.keyboardAvailable {
@@ -168,7 +174,8 @@ struct OnboardingView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                OnboardingPrimaryButton(title: "Open Accessibility Settings") {
+                // The default button while Continue is plain, so Return still acts.
+                OnboardingPrimaryButton(title: "Open Accessibility Settings", isDefault: true) {
                     permission.request()
                 }
 
@@ -189,7 +196,7 @@ struct OnboardingView: View {
     }
 
     private var testPage: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             Text("Try it now")
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
 

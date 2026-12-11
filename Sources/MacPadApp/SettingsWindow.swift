@@ -21,7 +21,7 @@ final class SettingsWindow {
                 initialTab: index
             ))
             pane.title = section.name
-            pane.preferredContentSize = SettingsView.paneSize
+            pane.preferredContentSize = SettingsView.paneSize(tab: index)
             let item = NSTabViewItem(viewController: pane)
             item.label = section.name
             item.image = NSImage(systemSymbolName: section.icon, accessibilityDescription: section.name)
@@ -30,7 +30,7 @@ final class SettingsWindow {
 
         window = NSWindow(contentViewController: tabs)
         // Settings open fast with Command-Comma, so they need no minimize
-        // button, and every pane has one size, so no resizing.
+        // button, and each pane has a fixed size, so no resizing.
         window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference
         window.isReleasedWhenClosed = false

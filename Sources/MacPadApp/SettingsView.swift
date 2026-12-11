@@ -13,8 +13,6 @@ struct SettingsView: View {
     /// The pane this view shows: 0 General, 1 Trackpad, 2 Feedback.
     private let tab: Int
     /// The edge or corner the Trackpad pane edits.
-    // Starts empty: the Side edges settings always show, so a ring on the
-    // rails at rest said nothing.
     // An edge is always selected, so the editor under the map is never empty.
     @State private var selection: PadPart? = .edge(.left)
 
@@ -25,7 +23,10 @@ struct SettingsView: View {
     ]
 
     /// Every pane has the same size, so the window doesn't jump between panes.
-    static let paneSize = NSSize(width: 560, height: 560)
+    /// Trackpad is taller, so the Behavior header shows under the map and its editor.
+    static func paneSize(tab: Int) -> NSSize {
+        NSSize(width: 560, height: tab == 1 ? 660 : 560)
+    }
 
     init(
         store: SettingsStore,
@@ -51,7 +52,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: Self.paneSize.width, height: Self.paneSize.height)
+        .frame(width: Self.paneSize(tab: tab).width, height: Self.paneSize(tab: tab).height)
     }
 
     /// A mini switch with its help text in view, not behind a popover.

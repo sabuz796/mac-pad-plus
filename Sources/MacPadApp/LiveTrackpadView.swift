@@ -180,10 +180,10 @@ struct LiveTrackpadView: View {
                 .strokeBorder(line, lineWidth: 1)
                 .frame(width: max(width - 4, 0), height: max(height - 4, 0))
         }
-        // All four on hover; at rest only the selected edge, which is how the
-        // map shows what the editor under it is editing.
+        // The selected edge at full strength, always: it is how the map shows
+        // what the editor under it edits. The others show faint on hover.
         let shown = { (edge: MacPadCore.Edge, hover: Double) in
-            reveal ? hover : (isSelected(.edge(edge)) ? 1 : 0)
+            isSelected(.edge(edge)) ? 1 : (reveal ? hover * 0.35 : 0)
         }
         return ZStack {
             outline(side, bandHeight).position(x: side / 2, y: bandMid)
@@ -230,8 +230,11 @@ struct LiveTrackpadView: View {
             .opacity(reveal ? 1 : 0)
             .allowsHitTesting(reveal)
             .animation(reduceMotion || draggingWidth ? nil : Motion.glide, value: widthShare)
+            // The handle covers the rail, so a click on it selects the edge;
+            // only a real drag (3 pt) changes the width.
+            .onTapGesture { selectEdge(edge) }
             .gesture(
-                DragGesture(minimumDistance: 0, coordinateSpace: .named("pad"))
+                DragGesture(minimumDistance: 3, coordinateSpace: .named("pad"))
                     .onChanged { drag in
                         if !draggingWidth {
                             withAnimation(reduceMotion ? nil : Motion.knob) { draggingWidth = true }
@@ -381,8 +384,9 @@ struct LiveTrackpadView: View {
             .opacity(reveal ? 1 : 0)
             .allowsHitTesting(reveal)
             .animation(reduceMotion || dragging ? nil : Motion.glide, value: activeShare)
+            .onTapGesture { selectEdge(edge) }
             .gesture(
-                DragGesture(minimumDistance: 0, coordinateSpace: .named("pad"))
+                DragGesture(minimumDistance: 3, coordinateSpace: .named("pad"))
                     .onChanged { drag in
                         if !dragging {
                             withAnimation(reduceMotion ? nil : Motion.knob) { dragging = true }
@@ -483,6 +487,10 @@ struct LiveTrackpadView: View {
     private func isLive(brightness: Bool) -> Bool {
         guard let liveEdge, liveEdge == .left || liveEdge == .right else { return false }
         return ((liveEdge == .left) != settings.swapSides) == brightness
+    }
+
+    private func selectEdge(_ edge: MacPadCore.Edge) {
+        withAnimation(reduceMotion ? nil : Motion.snap) { selection?.wrappedValue = .edge(edge) }
     }
 
     private func isSelected(_ part: PadPart) -> Bool {
