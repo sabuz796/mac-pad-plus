@@ -50,9 +50,8 @@ public enum CornerAction: String, CaseIterable, Codable, Hashable, Sendable {
     case nextOutput
     case missionControl
     case screenSaver
-    case playPause
-    case nextTrack
-    case previousTrack
+    case showDesktop
+    case openApp
 
     public var displayName: String {
         switch self {
@@ -66,9 +65,8 @@ public enum CornerAction: String, CaseIterable, Codable, Hashable, Sendable {
         case .nextOutput: return "Next output"
         case .missionControl: return "Mission Control"
         case .screenSaver: return "Screen saver"
-        case .playPause: return "Play/Pause"
-        case .nextTrack: return "Next track"
-        case .previousTrack: return "Previous track"
+        case .showDesktop: return "Show Desktop"
+        case .openApp: return "Open app"
         }
     }
 
@@ -78,6 +76,35 @@ public enum CornerAction: String, CaseIterable, Codable, Hashable, Sendable {
         switch self {
         case .lock, .keyCombo, .screenshot: return true
         default: return false
+        }
+    }
+
+    /// The HUD word after a double-tap. Mute, Toggle mic and Open app show a
+    /// more exact word when they run; the onboarding demo shows this one.
+    public var hudText: String {
+        switch self {
+        case .mute: return "Muted"
+        case .lock: return "Locked"
+        case .sleepDisplay: return "Sleeping"
+        case .muteMicrophone: return "Mic muted"
+        // The same double-tap also brings the windows back.
+        case .showDesktop: return "Desktop"
+        default: return displayName
+        }
+    }
+
+    /// The HUD message for an action that cannot run yet, or nil when it can.
+    /// An empty slot would otherwise read as a run that failed.
+    public func missingSetup(in settings: AppSettings) -> String? {
+        switch self {
+        case .shortcut where settings.shortcutName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
+            return "No shortcut set"
+        case .keyCombo where settings.keyComboModifiers == 0:
+            return "No key combo set"
+        case .openApp where settings.appPath.isEmpty:
+            return "No app set"
+        default:
+            return nil
         }
     }
 
@@ -93,10 +120,26 @@ public enum CornerAction: String, CaseIterable, Codable, Hashable, Sendable {
         case .nextOutput: return "hifispeaker.fill"
         case .missionControl: return "rectangle.3.group"
         case .screenSaver: return "moon.stars.fill"
-        case .playPause: return "playpause.fill"
-        case .nextTrack: return "forward.end.fill"
-        case .previousTrack: return "backward.end.fill"
+        case .showDesktop: return "menubar.dock.rectangle"
+        case .openApp: return "arrow.up.forward.app"
         }
+    }
+}
+
+/// The one rule for a key combo, shared by the recorder and the sender:
+/// settings.json can be edited outside the app, so the sender checks it again.
+public enum KeyComboRule {
+    // NSEvent.ModifierFlags raw values; MacPadCore has no AppKit import.
+    private static let control: UInt = 1 << 18
+    private static let option: UInt = 1 << 19
+    private static let command: UInt = 1 << 20
+
+    /// `character` is the letter macOS matches the Command shortcut against,
+    /// not the key code, so the rule holds on every layout.
+    public static func allows(character: String?, modifiers: UInt) -> Bool {
+        guard modifiers & (control | option | command) != 0 else { return false }
+        let letter = character?.lowercased()
+        return !(modifiers & command != 0 && (letter == "q" || letter == "w"))
     }
 }
 
@@ -116,6 +159,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var mediaStripEnabled: Bool
     public var cornerActions: [String: CornerAction]
     public var shortcutName: String
+    /// The app the Open app corner opens, as a file path.
+    public var appPath: String
     public var keyComboKeyCode: Int
     public var keyComboModifiers: UInt
     public var launchAtLogin: Bool
@@ -137,6 +182,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         mediaStripEnabled = true
         cornerActions = ["topRight": .mute]
         shortcutName = ""
+        appPath = ""
         keyComboKeyCode = 0
         keyComboModifiers = 0
         launchAtLogin = false
@@ -159,6 +205,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case mediaStripEnabled
         case cornerActions
         case shortcutName
+        case appPath
         case keyComboKeyCode
         case keyComboModifiers
         case launchAtLogin
@@ -188,6 +235,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         cornerActions = try container.decodeIfPresent([String: String].self, forKey: .cornerActions)?
             .compactMapValues(CornerAction.init(rawValue:)) ?? defaults.cornerActions
         shortcutName = try container.decodeIfPresent(String.self, forKey: .shortcutName) ?? defaults.shortcutName
+        appPath = try container.decodeIfPresent(String.self, forKey: .appPath) ?? defaults.appPath
         keyComboKeyCode = try container.decodeIfPresent(Int.self, forKey: .keyComboKeyCode) ?? defaults.keyComboKeyCode
         keyComboModifiers = try container.decodeIfPresent(UInt.self, forKey: .keyComboModifiers) ?? defaults.keyComboModifiers
         launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? defaults.launchAtLogin

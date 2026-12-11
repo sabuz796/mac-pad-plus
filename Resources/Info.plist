@@ -42,5 +42,9 @@
     <string>CrCSu7uzg5jJxnqCMzoVe6CKYYV2kszridR0Ew4A2Qo=</string>
     <key>SUScheduledCheckInterval</key>
     <integer>604800</integer>
+    <key>SURequireSignedFeed</key>
+    <true/>
+    <key>SUVerifyUpdateBeforeExtraction</key>
+    <true/>
 </dict>
 </plist>

@@ -14,9 +14,20 @@ OUT="$ROOT/release/v$VERSION"
 # An ad-hoc app gets a new identity each release, so macOS would drop every
 # user's Accessibility grant on each update.
 if codesign -dvv "$APP" 2>&1 | grep -q "Signature=adhoc"; then
-    echo "error: the app is ad-hoc signed. Create the MacPad Dev certificate first (see README)." >&2
+    echo "error: the app is ad-hoc signed. Create the MacPad Dev certificate first (see DEVELOPING.md)." >&2
     exit 1
 fi
+
+# Without the hardened runtime, other apps can load code into MacPad+ and use
+# its Accessibility grant. Sparkle's helpers need it too.
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+for part in "$APP" "$SPARKLE/Autoupdate" "$SPARKLE/Updater.app" \
+    "$SPARKLE/XPCServices/Installer.xpc" "$SPARKLE/XPCServices/Downloader.xpc"; do
+    if ! codesign -dv "$part" 2>&1 | grep -q "flags=.*runtime"; then
+        echo "error: $part is signed without the hardened runtime." >&2
+        exit 1
+    fi
+done
 
 # One version per folder: Sparkle only needs the newest one in the feed.
 rm -rf "$OUT"

@@ -11,15 +11,28 @@ All notable changes to MacPad+ are listed here.
 - The Trackpad page in Settings starts with a Gestures list: left and right edge, top middle (keyboard light) and bottom middle (media), with what each does and the switches for the top and bottom ones.
 - The trackpad map labels the top bar "Keyboard" and the bottom bar "Media". A bar that is off stays on the map, dimmed, with "Off".
 - MacPad+ can update itself. It checks GitHub every 1, 7 or 30 days (7 by default), and downloads and installs updates by itself (you can turn this off). See Updates on the General page in Settings.
+- Two new corner actions: Show Desktop, and Open app, which opens an app you choose.
 - Onboarding names all four gestures. "Try it now" also checks the keyboard light and the media strip.
 
 ### Changed
+- Corners no longer offer Play/Pause, Next track or Previous track. The Media strip at the bottom does the same. A corner set to one of them now has no action.
 - One setup card replaces the two warning cards in the panel. It shows the two setup steps and one button for the step that is not done.
 - The Edges and Corners pages in Settings are now one Trackpad page. Click an edge or a corner on the map to change it.
+- The "Sleeping" message now stays up for the "Hide after" time, like every other message. Before, it stayed at least 2 s.
+- Clicking a corner on the Trackpad map opens a popover next to it. The popover lists every double-tap action with a checkmark on the current one. It also holds the Shortcut name, the Keys recorder and the Accessibility note.
 - The haptic Test button is next to Strength on the Feedback page.
 - The panel no longer shows ⌘, and ⌘Q hints. The panel never takes key presses, so those keys went to the app in front.
 - The onboarding "Try it now" page uses the same trackpad map. It marks each side edge once you slide it, and shows an error only when the trackpad cannot be read.
 
 ### Fixed
+- Onboarding names the current corner actions. It no longer mentions media keys.
+- Toggle mic on a mic without a mute switch now restores your level after the app quits or the Mac restarts. Before, it came back at 50%.
+- The Show Desktop message says "Desktop", because the same double-tap also brings the windows back.
 - With Swap sides on, the panel shows brightness on the right side.
 - The panel reads the current levels each time it opens.
+- Toggle mic mutes every input channel. Before, a multi-input interface with no main mute switch kept channels 3 and up live while the HUD said "Mic muted". It now says "Could not toggle mic" if any channel does not mute.
+- A key combo edited into settings.json can no longer send Command-Q or Command-W. The same rule as the recorder now applies when the keys are sent.
+
+### Security
+- Builds use the hardened runtime, so another app cannot load its code into MacPad+ and use its Accessibility permission.
+- Updates use only the feed address in the app and accept only a feed signed with the update key.

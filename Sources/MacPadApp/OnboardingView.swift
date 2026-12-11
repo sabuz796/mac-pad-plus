@@ -240,7 +240,7 @@ struct OnboardingView: View {
             CornerTutorialView()
                 .frame(width: 360, height: 170)
 
-            Text("Double-tap a corner to run its action. Pick one per corner on the Trackpad page in Settings. Thirteen actions include Mute, Lock screen, Screenshot, media keys, and Shortcuts. Top-right mutes by default.")
+            Text("Double-tap a corner to run its action. Pick one per corner on the Trackpad page in Settings. Twelve actions include Mute, Lock screen, Screenshot, Open app, and Shortcuts. Top-right mutes by default.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 500)

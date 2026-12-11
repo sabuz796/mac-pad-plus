@@ -54,6 +54,9 @@ final class Updater: ObservableObject {
 
     func start() {
         guard isAvailable else { return }
+        // A feed address in the app's defaults beats Info.plist, and any app
+        // running as this user can write it, so only Info.plist's counts.
+        updater.clearFeedURLFromUserDefaults()
         controller.startUpdater()
     }
 

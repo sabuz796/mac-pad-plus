@@ -125,8 +125,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         restartWork?.cancel()
         // The 250 ms save debounce never fires during a quick quit.
         store.flush()
-        // A muted mic stays muted after quit: the person chose it.
-        AudioRoutingService.shared.clearMarker()
         controller?.stop()
         typingMonitor?.stop()
         permission.stop()

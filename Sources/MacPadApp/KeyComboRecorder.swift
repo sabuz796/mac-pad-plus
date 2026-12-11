@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import Combine
+import MacPadCore
 import SwiftUI
 
 /// Records one key press with Control, Option, or Command.
@@ -65,11 +66,8 @@ struct KeyComboRecorder: View {
         }
         let flags = event.modifierFlags
             .intersection([.control, .option, .shift, .command])
-        // A plain key or Shift alone is not a combo.
-        guard flags.contains(.control) || flags.contains(.option) || flags.contains(.command) else { return }
-        // Compare letters, not key codes, so the rule holds on every layout.
-        let typed = event.charactersIgnoringModifiers?.lowercased()
-        guard !(flags.contains(.command) && (typed == "q" || typed == "w")) else { return }
+        // A plain key, Shift alone, Command-Q and Command-W are not combos.
+        guard KeyComboRule.allows(character: Self.shortcutCharacter(for: Int(event.keyCode)), modifiers: flags.rawValue) else { return }
         keyCode = Int(event.keyCode)
         modifiers = flags.rawValue
         stop()
@@ -99,12 +97,37 @@ struct KeyComboRecorder: View {
         default: break
         }
 
-        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+        guard let text = character(for: keyCode)?.uppercased() else { return "Key \(keyCode)" }
+        return text
+    }
+
+    /// The key's character on the current layout, or nil when it has none.
+    static func character(for keyCode: Int) -> String? {
+        character(for: keyCode, in: TISCopyCurrentKeyboardLayoutInputSource(), modifierState: 0)
+    }
+
+    /// The letter macOS matches a Command shortcut against: a non-Latin layout
+    /// falls back to its ASCII-capable layout, and Dvorak-QWERTY ⌘ switches to
+    /// QWERTY while Command is down.
+    static func shortcutCharacter(for keyCode: Int) -> String? {
+        character(
+            for: keyCode,
+            in: TISCopyCurrentASCIICapableKeyboardLayoutInputSource(),
+            modifierState: UInt32(cmdKey >> 8) & 0xFF
+        )
+    }
+
+    private static func character(
+        for keyCode: Int,
+        in layoutSource: Unmanaged<TISInputSource>?,
+        modifierState: UInt32
+    ) -> String? {
+        guard let source = layoutSource?.takeRetainedValue(),
               let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else {
-            return "Key \(keyCode)"
+            return nil
         }
         let data = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue()
-        guard let bytes = CFDataGetBytePtr(data) else { return "Key \(keyCode)" }
+        guard let bytes = CFDataGetBytePtr(data) else { return nil }
         let layout = UnsafeRawPointer(bytes).assumingMemoryBound(to: UCKeyboardLayout.self)
         var deadKey: UInt32 = 0
         var characters = [UniChar](repeating: 0, count: 4)
@@ -113,7 +136,7 @@ struct KeyComboRecorder: View {
             layout,
             UInt16(keyCode),
             UInt16(kUCKeyActionDisplay),
-            0,
+            modifierState,
             UInt32(LMGetKbdType()),
             OptionBits(kUCKeyTranslateNoDeadKeysMask),
             &deadKey,
@@ -121,11 +144,11 @@ struct KeyComboRecorder: View {
             &length,
             &characters
         )
-        guard status == noErr, length > 0 else { return "Key \(keyCode)" }
-        let text = String(utf16CodeUnits: characters, count: length).uppercased()
+        guard status == noErr, length > 0 else { return nil }
+        let text = String(utf16CodeUnits: characters, count: length)
         let category = text.unicodeScalars.first?.properties.generalCategory
         guard category != .control, category != .privateUse else {
-            return "Key \(keyCode)"
+            return nil
         }
         return text
     }

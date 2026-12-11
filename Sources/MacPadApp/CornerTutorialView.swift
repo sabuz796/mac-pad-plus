@@ -52,7 +52,7 @@ struct CornerTutorialView: View {
                 HStack(spacing: 6) {
                     Image(systemName: action.symbolName)
                         .font(.system(size: 11, weight: .semibold))
-                    Text(hudLabel)
+                    Text(action.hudText)
                         .font(.system(size: 11, weight: .semibold))
                 }
                 .foregroundStyle(.white)
@@ -64,7 +64,7 @@ struct CornerTutorialView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Corner double-tap: the HUD shows \(hudLabel).")
+        .accessibilityLabel("Corner double-tap: the HUD shows \(action.hudText).")
         .task { await play() }
     }
 
@@ -72,24 +72,6 @@ struct CornerTutorialView: View {
         RoundedRectangle(cornerRadius: 5, style: .continuous)
             .fill(Color.secondary.opacity(0.18))
             .frame(width: 14, height: 14)
-    }
-
-    private var hudLabel: String {
-        switch action {
-        case .mute: return "Muted"
-        case .lock: return "Locked"
-        case .sleepDisplay: return "Sleeping"
-        case .screenshot: return "Screenshot"
-        case .shortcut: return "Shortcut"
-        case .keyCombo: return "Key combo"
-        case .muteMicrophone: return "Mic muted"
-        case .nextOutput: return "Next output"
-        case .missionControl: return "Mission Control"
-        case .screenSaver: return "Screen saver"
-        case .playPause: return "Play/Pause"
-        case .nextTrack: return "Next track"
-        case .previousTrack: return "Previous track"
-        }
     }
 
     private func play() async {

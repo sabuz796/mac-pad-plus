@@ -324,14 +324,8 @@ final class GestureController {
     }
 
     private func perform(_ action: CornerAction, settings: AppSettings) {
-        // An empty slot would otherwise read as a run that failed.
-        if action == .shortcut,
-           settings.shortcutName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            showNotSetUp("No shortcut set", settings)
-            return
-        }
-        if action == .keyCombo, settings.keyComboModifiers == 0 {
-            showNotSetUp("No key combo set", settings)
+        if let missing = action.missingSetup(in: settings) {
+            showNotSetUp(missing, settings)
             return
         }
 
@@ -345,49 +339,48 @@ final class GestureController {
         case .mute:
             toggleMute(settings: settings)
         case .lock:
-            runCornerAction(symbol: "lock.fill", done: "Locked", failed: "Could not lock", delay: 0.3, settings: settings) {
+            runCornerAction(symbol: action.symbolName, done: action.hudText, failed: "Could not lock", delay: 0.3, settings: settings) {
                 SystemActions.lockScreen()
             }
         case .sleepDisplay:
-            // The HUD stays up through the 1.5 s wait, so one double-tap reads as done.
-            runCornerAction(symbol: "moon.fill", done: "Sleeping", failed: "Could not sleep", minimumHUDDuration: 2, settings: settings) {
+            runCornerAction(symbol: action.symbolName, done: action.hudText, failed: "Could not sleep", settings: settings) {
                 self.queue.async {
                     self.sleepWhenPadIsClear(giveUpAt: CACurrentMediaTime() + 10, settings: settings)
                 }
                 return true
             }
         case .screenshot:
-            runCornerAction(symbol: "camera.fill", done: "Screenshot", failed: "Could not screenshot", settings: settings) {
+            runCornerAction(symbol: action.symbolName, done: action.hudText, failed: "Could not screenshot", settings: settings) {
                 SystemActions.screenshot()
             }
         case .shortcut:
             let name = settings.shortcutName
-            runCornerAction(symbol: "bolt.fill", done: "Shortcut", failed: "Could not run shortcut", settings: settings) {
+            runCornerAction(symbol: action.symbolName, done: action.hudText, failed: "Could not run shortcut", settings: settings) {
                 SystemActions.runShortcut(name) {
                     guard settings.hudEnabled else { return }
                     DispatchQueue.main.async {
-                        self.hud.showMessage(symbol: "bolt.fill", text: "Could not run shortcut", duration: settings.hudDuration)
+                        self.hud.showMessage(symbol: action.symbolName, text: "Could not run shortcut", duration: settings.hudDuration)
                     }
                 }
             }
         case .keyCombo:
             let keyCode = settings.keyComboKeyCode
             let modifiers = settings.keyComboModifiers
-            runCornerAction(symbol: "command", done: "Key combo", failed: "Could not send key combo", settings: settings) {
+            runCornerAction(symbol: action.symbolName, done: action.hudText, failed: "Could not send key combo", settings: settings) {
                 SystemActions.postKeyCombo(keyCode: keyCode, modifiers: modifiers)
             }
         case .muteMicrophone:
             let willMute = audioRouting.micIsMuted() != true
             runCornerAction(
-                symbol: "mic.slash.fill",
-                done: willMute ? "Mic muted" : "Mic on",
+                symbol: action.symbolName,
+                done: willMute ? action.hudText : "Mic on",
                 failed: "Could not toggle mic",
                 settings: settings
             ) {
                 self.audioRouting.toggleMicrophoneMute()
             }
         case .nextOutput:
-            runCornerAction(symbol: "hifispeaker.fill", done: "Next output", failed: "Could not switch output", settings: settings) {
+            runCornerAction(symbol: action.symbolName, done: action.hudText, failed: "Could not switch output", settings: settings) {
                 let switched = self.audioRouting.selectNextOutput()
                 if switched {
                     self.refreshLevels()
@@ -395,27 +388,27 @@ final class GestureController {
                 return switched
             }
         case .missionControl:
-            runCornerAction(symbol: "rectangle.3.group", done: "Mission Control", failed: "Could not open Mission Control", settings: settings) {
+            runCornerAction(symbol: action.symbolName, done: action.hudText, failed: "Could not open Mission Control", settings: settings) {
                 SystemActions.missionControl()
             }
         case .screenSaver:
-            runCornerAction(symbol: "moon.stars.fill", done: "Screen saver", failed: "Could not start screen saver", settings: settings) {
+            runCornerAction(symbol: action.symbolName, done: action.hudText, failed: "Could not start screen saver", settings: settings) {
                 SystemActions.screenSaver()
             }
-        case .playPause:
-            runCornerAction(symbol: "playpause.fill", done: "Play/Pause", failed: "Could not send media key", settings: settings) {
-                self.media.playPause()
-                return true
+        case .showDesktop:
+            runCornerAction(symbol: action.symbolName, done: action.hudText, failed: "Could not show the desktop", settings: settings) {
+                SystemActions.showDesktop()
             }
-        case .nextTrack:
-            runCornerAction(symbol: "forward.end.fill", done: "Next track", failed: "Could not send media key", settings: settings) {
-                self.media.next()
-                return true
-            }
-        case .previousTrack:
-            runCornerAction(symbol: "backward.end.fill", done: "Previous track", failed: "Could not send media key", settings: settings) {
-                self.media.previous()
-                return true
+        case .openApp:
+            let path = settings.appPath
+            let name = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
+            runCornerAction(symbol: action.symbolName, done: "Open \(name)", failed: "Could not open \(name)", settings: settings) {
+                SystemActions.openApp(atPath: path) {
+                    guard settings.hudEnabled else { return }
+                    DispatchQueue.main.async {
+                        self.hud.showMessage(symbol: action.symbolName, text: "Could not open \(name)", duration: settings.hudDuration)
+                    }
+                }
             }
         }
     }
@@ -446,7 +439,6 @@ final class GestureController {
         done: String,
         failed: String,
         delay: TimeInterval = 0,
-        minimumHUDDuration: TimeInterval = 0,
         settings: AppSettings,
         _ action: @escaping () -> Bool
     ) {
@@ -455,8 +447,7 @@ final class GestureController {
             // Confirm before the action: Lock and Sleep cut off feedback that follows.
             self.haptics.tick(strength: settings.haptics, atLimit: true)
             if settings.hudEnabled {
-                let duration = max(settings.hudDuration, minimumHUDDuration)
-                self.hud.showMessage(symbol: symbol, text: done, duration: duration)
+                self.hud.showMessage(symbol: symbol, text: done, duration: settings.hudDuration)
             }
             // Lock and Sleep need a beat for the HUD to draw before the screen goes.
             let wait = settings.hudEnabled ? delay : 0

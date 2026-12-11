@@ -14,7 +14,10 @@ struct LiveTrackpadView: View {
     @ObservedObject var model: AppModel
     let settings: AppSettings
     var selection: Binding<PadPart?>?
+    /// Settings for a corner, shown in a popover from its dot.
+    var cornerEditor: ((Corner) -> AnyView)?
 
+    @State private var openCorner: Corner?
     @State private var liveEdge: MacPadCore.Edge?
     @State private var flashCount = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -148,6 +151,16 @@ struct LiveTrackpadView: View {
             .overlay(ring(on: isSelected(.corner(corner)), radius: 14))
             .frame(width: 30, height: 30)
         }
+        .popover(
+            isPresented: Binding(
+                get: { openCorner == corner },
+                // A late dismiss of this popover must not close one just opened on another corner.
+                set: { if !$0, openCorner == corner { openCorner = nil } }
+            ),
+            arrowEdge: corner == .topLeft || corner == .topRight ? .top : .bottom
+        ) {
+            cornerEditor?(corner)
+        }
         .position(x: x, y: y)
     }
 
@@ -190,6 +203,8 @@ struct LiveTrackpadView: View {
         if let selection {
             Button {
                 withAnimation(reduceMotion ? nil : Motion.snap) { selection.wrappedValue = part }
+                // Set here, not from the selection, so a second click on the same corner opens it again.
+                if case .corner(let corner) = part, cornerEditor != nil { openCorner = corner }
             } label: {
                 content().contentShape(Rectangle())
             }

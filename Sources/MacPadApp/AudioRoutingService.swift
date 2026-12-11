@@ -8,8 +8,9 @@ final class AudioRoutingService {
     private let defaults = UserDefaults.standard
     // One record per mic the app muted, keyed by device UID, so muting one mic
     // never touches the saved volume of another: [uid: ["volume": Double]].
-    // Nothing restores these at launch: a mute is the person's choice, and
-    // turning a mic back on after a crash would make it live without notice.
+    // Records survive a quit, so the next unmute restores the person's level.
+    // Nothing restores them at launch: a mute is the person's choice, and
+    // turning a mic back on by itself would make it live without notice.
     private let savedMicsKey = "micSavedStates"
 
     private init() {}
@@ -37,7 +38,6 @@ final class AudioRoutingService {
                 if ok { forget(uid: uid) }
                 return ok
             }
-            remember(volume: inputVolume(device: device), uid: uid)
             return setMuted(device: device, muted: true)
         }
 
@@ -74,10 +74,6 @@ final class AudioRoutingService {
         var mics = savedMics()
         mics[uid] = nil
         defaults.set(mics, forKey: savedMicsKey)
-    }
-
-    func clearMarker() {
-        defaults.removeObject(forKey: savedMicsKey)
     }
 
     func selectNextOutput() -> Bool {
@@ -205,12 +201,27 @@ final class AudioRoutingService {
         inputValue(kAudioDevicePropertyVolumeScalar, device: device, initial: Float32(0))
     }
 
-    private func elements() -> [AudioObjectPropertyElement] {
-        [
-            kAudioObjectPropertyElementMain,
-            AudioObjectPropertyElement(1),
-            AudioObjectPropertyElement(2)
-        ]
+    /// The master, then every input channel the device has. A multi-input
+    /// interface with no master needs each channel written, not just two.
+    private func elements(device: AudioDeviceID) -> [AudioObjectPropertyElement] {
+        // A mono mic has one channel; asking for a second would read as a failed write.
+        let count = max(inputChannelCount(device: device), 1)
+        return [kAudioObjectPropertyElementMain] + (1...count).map { AudioObjectPropertyElement($0) }
+    }
+
+    private func inputChannelCount(device: AudioDeviceID) -> Int {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyStreamConfiguration,
+            mScope: kAudioDevicePropertyScopeInput,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size) == noErr, size > 0 else { return 0 }
+        let raw = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
+        defer { raw.deallocate() }
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, raw) == noErr else { return 0 }
+        let buffers = UnsafeMutableAudioBufferListPointer(raw.assumingMemoryBound(to: AudioBufferList.self))
+        return buffers.reduce(0) { $0 + Int($1.mNumberChannels) }
     }
 
     // Some mics expose mute and volume per channel only, with no master.
@@ -221,7 +232,7 @@ final class AudioRoutingService {
         device: AudioDeviceID,
         initial: T
     ) -> T? {
-        for element in elements() {
+        for element in elements(device: device) {
             var address = AudioObjectPropertyAddress(
                 mSelector: selector,
                 mScope: kAudioDevicePropertyScopeInput,
@@ -237,13 +248,15 @@ final class AudioRoutingService {
     }
 
     // Write the master, else every channel, so no channel stays live.
+    // Success only when the master or every channel took the write: a partial
+    // mute must not show "Mic muted".
     private func setInputValue<T: BitwiseCopyable>(
         _ selector: AudioObjectPropertySelector,
         device: AudioDeviceID,
         value: T
     ) -> Bool {
-        var wroteAny = false
-        for (index, element) in elements().enumerated() {
+        var wroteAll = true
+        for (index, element) in elements(device: device).enumerated() {
             var address = AudioObjectPropertyAddress(
                 mSelector: selector,
                 mScope: kAudioDevicePropertyScopeInput,
@@ -261,10 +274,11 @@ final class AudioRoutingService {
                 if index == 0 {
                     return true
                 }
-                wroteAny = true
+            } else if index > 0 {
+                wroteAll = false
             }
         }
-        return wroteAny
+        return wroteAll
     }
 
     private func deviceUID(device: AudioDeviceID) -> String? {

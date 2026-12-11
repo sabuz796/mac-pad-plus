@@ -60,16 +60,19 @@ if [ -z "$IDENTITY" ] && security find-identity -p codesigning | grep -q "\"$DEV
     IDENTITY="$DEV_IDENTITY"
 fi
 
+# Every identity gets the hardened runtime: without it, any app running as
+# this user could load its own code into MacPad+ through DYLD_* variables and
+# act with MacPad+'s Accessibility grant.
 sign() {
     case "$IDENTITY" in
         "Developer ID Application"*) codesign --force --options runtime --timestamp --sign "$IDENTITY" "$@" ;;
-        "") codesign --force --sign - "$@" ;;
-        *) codesign --force --sign "$IDENTITY" "$@" ;;
+        "") codesign --force --options runtime --sign - "$@" ;;
+        *) codesign --force --options runtime --sign "$IDENTITY" "$@" ;;
     esac
 }
 
 if [ -z "$IDENTITY" ]; then
-    echo "warning: ad-hoc signed. Accessibility must be granted again after each build. See README." >&2
+    echo "warning: ad-hoc signed. Accessibility must be granted again after each build. See DEVELOPING.md." >&2
 fi
 
 # Inside out: Sparkle's helpers, then the framework, then the app.
@@ -79,7 +82,7 @@ sign --preserve-metadata=entitlements "$SPARKLE/XPCServices/Downloader.xpc"
 sign "$SPARKLE/Autoupdate"
 sign "$SPARKLE/Updater.app"
 sign "$APP/Contents/Frameworks/Sparkle.framework"
-sign "$APP"
+sign --entitlements "$ROOT/Resources/MacPadPlus.entitlements" "$APP"
 
 echo "Built $APP (signed with: ${IDENTITY:-ad hoc})"
 

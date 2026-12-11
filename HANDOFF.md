@@ -1,37 +1,40 @@
 # HANDOFF
 
 ## Date
-2026-12-08
+2026-12-11
 
 ## Branch
 `100x/live-trackpad`, from `main` at the audit commit. Not pushed.
 
 ## State
-- MacPad+ 0.1.0 (build 1) is a working prototype. It builds and passes 59 unit tests.
-- This branch builds UI direction B, "Live Trackpad": the panel shows a live map of the trackpad (`LiveTrackpadView`), one setup card replaces two warnings, a Gestures list leads the Trackpad page and the map labels the Keyboard and Media bars, the HUD can show beside the slid edge (`HUDPosition`, Bottom by default), and Settings has three panes: General, Trackpad (clickable map with an inspector), Feedback.
+- MacPad+ 0.1.0 (build 1) is a working prototype. It builds and passes 66 unit tests.
+- This branch builds UI direction B, "Live Trackpad": the panel shows a live map of the trackpad (`LiveTrackpadView`), one setup card replaces two warnings, a Gestures list leads the Trackpad page and the map labels the Keyboard and Media bars, the HUD can show beside the slid edge (`HUDPosition`, Bottom by default), and Settings has three panes: General, Trackpad (clickable map; edges show settings below it, and corners open a popover with the action list), Feedback.
+- Security audit (quick, source-only) of 2026-12-11 is fixed: hardened runtime on every build, signed update feed, feed URL only from Info.plist, key-combo rule at send time, mic mute on every channel. Report outside the repo; nothing confirmed, 3 leads and 2 gaps, all addressed.
 - Two polish passes and three review rounds by an Opus judge are done and answered (`.100x/`, not in git). Not yet tested by hand on a real trackpad: that is the release gate.
 
 ## Done
 - SwiftPM package: `MacPadCore` (pure logic, tested) and `MacPadApp` (AppKit shell, SwiftUI content, no test target).
 - Edges: left and right slide brightness and volume; top slides the keyboard backlight as an absolute level with pick-up; bottom strip swipes next/previous and double-taps play/pause. YouTube in the front browser seeks 10 s instead.
-- Corners: double-tap runs one of 13 actions, stored as `[String: CornerAction]` in `settings.json`.
+- Corners: double-tap runs one of 12 actions (media actions removed 2026-12-11; Show Desktop and Open app added), stored as `[String: CornerAction]` in `settings.json`.
 - Gesture engine: a slide starts only when a finger lands in an edge. Axis lock, warm-up gate, palm gate, 0.8 s typing cooldown, 80 ms double-tap guard.
 - Cursor freeze, HUD, haptics (public API in front, private actuator in background), onboarding, toolbar settings window, menu bar panel.
 - Multitouch source restarts 1 s after wake or a trackpad change. Two sleep cycles passed.
-- All 13 corner actions fired from real double-taps on 2026-12-04.
+- The 13 corner actions of 2026-12-04 fired from real double-taps. Show Desktop and Open app are not yet tested by hand.
 
 ## Next
+- The hardened build is installed and runs (2026-12-11). The owner confirmed by hand: no setup card (Accessibility kept), Sleep works. Not yet tested: a real Sparkle update.
 - Updates (Sparkle 2.10.1): owner runs `generate_keys` and puts the public key in Info.plist as `SUPublicEDKey`; until then the updater stays off. Not yet tested end to end: release 0.1.1 with `Scripts/release.sh`, then check that 0.1.0 finds and installs it and keeps Accessibility.
 1. Hand test on a real trackpad, then merge or push (ask first):
    - 10 slow and fast slides per side edge; lift mid-slide, add a second finger, slide off the pad. The pointer returns every time.
    - HUD at Bottom, then Beside the edge (left, right, top; Swap sides on; an external display).
    - Panel: change levels and mute with keys, then open it; numbers and "Muted" match. Setup card: revoke and grant Accessibility; the panel stays under the menu bar.
-   - Settings > Trackpad: click every map part; two corners with Shortcut show the shared note; Edge width and Active area change the feel.
+   - Settings > Trackpad: click every map part. Each corner opens its popover, and a second click on the same corner opens it again. Pick an action, then pick Shortcut, Key combo and Open app and check their fields; double-tap Show Desktop twice; with a USB mic, mute it from a corner, quit, relaunch, unmute: the old level comes back; two corners with Shortcut show the shared note; Edge width and Active area change the feel.
    - Onboarding Try it: no error line, each side check turns green and stays. MacPad+ off dims the map and stops gestures. Light, dark, Reduce Motion.
-2. Add screenshots or a short recording to the README.
+2. Add screenshots or a short recording to the README. README.md is now the beginner guide; build, signing, release, test and architecture docs live in DEVELOPING.md.
 3. Developer ID signing, notarization, DMG release.
 4. Update check that opens GitHub Releases.
 5. Per-app profiles for edges and corners.
+6. Parked by the owner: a separate shortcut, key combo and app for each corner (today all corners share one of each).
 
 ## Issues
 - Not tested: Magic Trackpad, background haptics by feel, macOS 13, Intel, an external display as main, Chrome YouTube skip.
@@ -47,6 +50,7 @@
 ## Risks
 - Private frameworks (`MultitouchSupport`, `DisplayServices`, `MediaRemote`, `CoreBrightness`, `CoreDock`) can change in any macOS update. Each symbol is looked up at run time, so a missing one disables a feature instead of crashing (inference for the actuator call, whose signature comes from community headers).
 - `MTDeviceStop` on a trackpad that was just removed could crash inside the framework (guess).
+- Library validation is off (entitlement) because `MacPad Dev` has no Team ID. A same-user process could still drop a library into a user-writable bundle. Remove the entitlement with a Developer ID.
 - Ad-hoc builds lose Accessibility on every rebuild. A local self-signed certificate keeps the grant; README explains the setup.
 
 ## Decisions + why

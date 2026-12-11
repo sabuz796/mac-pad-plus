@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import MacPadCore
 
 /// System actions for the corner slots.
 enum SystemActions {
@@ -44,6 +45,21 @@ enum SystemActions {
         return true
     }
 
+    static func showDesktop() -> Bool {
+        guard let dockNotification else { return false }
+        dockNotification("com.apple.showdesktop.awake" as CFString, 0)
+        return true
+    }
+
+    /// `onFailure` runs when the app is gone or refuses to open; the call itself returns at once.
+    static func openApp(atPath path: String, onFailure: @escaping () -> Void) -> Bool {
+        guard !path.isEmpty, FileManager.default.fileExists(atPath: path) else { return false }
+        NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: .init()) { _, error in
+            if error != nil { onFailure() }
+        }
+        return true
+    }
+
     static func sleepMac() -> Bool {
         // The Apple menu path: loginwindow reaches real sleep even right after
         // a touch, where pmset only reaches dark wake. pmset stays as fallback
@@ -77,7 +93,7 @@ enum SystemActions {
         guard AXIsProcessTrusted(), (0...127).contains(keyCode) else { return false }
         let all = NSEvent.ModifierFlags(rawValue: modifiers)
             .intersection([.control, .option, .shift, .command])
-        guard !all.intersection([.control, .option, .command]).isEmpty else { return false }
+        guard KeyComboRule.allows(character: KeyComboRecorder.shortcutCharacter(for: keyCode), modifiers: all.rawValue) else { return false }
         let flags = CGEventFlags(rawValue: UInt64(all.rawValue))
         let source = CGEventSource(stateID: .hidSystemState)
 

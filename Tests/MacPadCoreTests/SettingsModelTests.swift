@@ -1,6 +1,9 @@
 import XCTest
 @testable import MacPadCore
 
+// NSEvent.ModifierFlags.command; the test target has no AppKit import.
+private let NSEventModifierCommand: UInt = 1 << 20
+
 final class SettingsModelTests: XCTestCase {
     func testRoundTrip() throws {
         let original = AppSettings()
@@ -31,6 +34,22 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(decoded.shortcutName, "")
         XCTAssertEqual(decoded.keyComboKeyCode, 0)
         XCTAssertEqual(decoded.keyComboModifiers, 0)
+        XCTAssertEqual(decoded.appPath, "")
+    }
+
+    func testAppPathRoundTrips() throws {
+        var original = AppSettings()
+        original.cornerActions = ["bottomLeft": .openApp]
+        original.appPath = "/Applications/Safari.app"
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(original))
+        XCTAssertEqual(decoded, original)
+    }
+
+    // Play/Pause, Next track and Previous track were removed; corners saved with them become empty.
+    func testRemovedMediaActionsLoadAsNone() throws {
+        let json = #"{"cornerActions":{"topLeft":"playPause","topRight":"nextTrack","bottomLeft":"previousTrack","bottomRight":"showDesktop"}}"#
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.cornerActions, ["bottomRight": .showDesktop])
     }
 
     func testCornerActionsRoundTrip() throws {
@@ -52,6 +71,36 @@ final class SettingsModelTests: XCTestCase {
         let data = try JSONEncoder().encode(CornerAction.allCases)
         let decoded = try JSONDecoder().decode([CornerAction].self, from: data)
         XCTAssertEqual(decoded.map(\.rawValue), CornerAction.allCases.map(\.rawValue))
+    }
+
+    // A corner that needs setup must say so instead of reporting a run.
+    func testMissingSetupNamesEachUnsetAction() {
+        var settings = AppSettings()
+        settings.shortcutName = "  "
+        XCTAssertEqual(CornerAction.shortcut.missingSetup(in: settings), "No shortcut set")
+        XCTAssertEqual(CornerAction.keyCombo.missingSetup(in: settings), "No key combo set")
+        XCTAssertEqual(CornerAction.openApp.missingSetup(in: settings), "No app set")
+        XCTAssertNil(CornerAction.lock.missingSetup(in: settings))
+
+        settings.shortcutName = "Focus"
+        settings.keyComboModifiers = NSEventModifierCommand
+        settings.appPath = "/Applications/Safari.app"
+        for action in CornerAction.allCases {
+            XCTAssertNil(action.missingSetup(in: settings), "\(action)")
+        }
+    }
+
+    // settings.json can be edited outside the app, so the sender applies the
+    // recorder's rule too: Control, Option or Command, and never Command-Q or -W.
+    func testKeyComboRuleMatchesTheRecorder() {
+        let shift: UInt = 1 << 17
+        let control: UInt = 1 << 18
+        XCTAssertTrue(KeyComboRule.allows(character: "v", modifiers: NSEventModifierCommand))
+        XCTAssertTrue(KeyComboRule.allows(character: "q", modifiers: control))
+        XCTAssertFalse(KeyComboRule.allows(character: "q", modifiers: NSEventModifierCommand))
+        XCTAssertFalse(KeyComboRule.allows(character: "W", modifiers: NSEventModifierCommand | shift))
+        XCTAssertFalse(KeyComboRule.allows(character: "a", modifiers: shift))
+        XCTAssertFalse(KeyComboRule.allows(character: "a", modifiers: 0))
     }
 
     // The Corners page and the gesture controller both read this list, so a

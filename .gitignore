@@ -17,3 +17,5 @@ release/
 *.cer
 *.pem
 *private*key*
+# Launch video output from /brag (large rendered frames).
+brag-output/
