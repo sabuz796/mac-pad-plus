@@ -63,7 +63,9 @@ struct MenuBarView: View {
         if !trackpadReady {
             detail = model.lastError ?? "MacPad+ cannot read the trackpad."
         } else if model.permissionRequested {
-            detail = "Turn on MacPad+ under Privacy & Security > Accessibility."
+            // After an update macOS keeps the switch on for the old build, and
+            // turning it off and on does not help.
+            detail = "Turn on MacPad+ under Privacy & Security > Accessibility. Already on? Remove it with − and add it again."
         } else {
             detail = "Corner actions, the media strip, the typing guard and the pointer freeze need Accessibility."
         }

@@ -11,7 +11,7 @@
 - Unreleased (2026-12-11, on this branch, not pushed): smooth slides (256 steps, part-filled HUD segments), keyboard light by the CoreBrightness setter with keys as fallback, active area as any height dragged on the map (`AppSettings.activeHeight`, old `activeArea` read once), YouTube skip 10/15/30 s, media swipe only while something plays, Require a key with a chosen key. Second fix the same day: the keyboard pull has no pick-up and skips the Accessibility gate when the setter works. Third fix: level writes on their own queue (newest per level), engine sends every locked frame, map rails and zones to scale with an Edge width handle. Fourth pass: Settings map is the minimal Outline design with zones, dot handles and values shown on hover only (owner's pick; the ruler map was removed), levels polled 8 times a second only while a map is on screen (`AppDelegate.watchLevels`, reads measured about 1.2 ms). Fifth pass: every slide (sides and keyboard) moves from the current level; side slides start only in `EdgeZone.sideBand` (corner 0.08 plus a 0.04 gap at each end), which the map also draws. Not tested by hand yet.
 - This branch builds UI direction B, "Live Trackpad": the panel shows a live map of the trackpad (`LiveTrackpadView`), one setup card replaces two warnings, a Gestures list leads the Trackpad page and the map labels the Keyboard and Media bars, the HUD can show beside the slid edge (`HUDPosition`, Bottom by default), and Settings has three panes: General, Trackpad (clickable map; edges show settings below it, and corners open a popover with the action list), Feedback.
 - Security audit (quick, source-only) of 2026-12-11 is fixed: hardened runtime on every build, signed update feed, feed URL only from Info.plist, key-combo rule at send time, mic mute on every channel. Report outside the repo; nothing confirmed, 3 leads and 2 gaps, all addressed.
-- Two polish passes and three review rounds by an Opus judge are done and answered (`.100x/`, not in git). Not yet tested by hand on a real trackpad: that is the release gate.
+- Two polish passes and six review rounds by an Opus judge are done and answered (`.100x/`, not in git). Not yet tested by hand on a real trackpad: that is the release gate.
 
 ## Done
 - SwiftPM package: `MacPadCore` (pure logic, tested) and `MacPadApp` (AppKit shell, SwiftUI content, no test target).
@@ -25,7 +25,7 @@
 ## Next
 - Hand test the unreleased changes: slides feel smooth on all three levels; keyboard light moves at once, also after macOS dims it; drag the area handle and check a slide above it does nothing; swipe with nothing playing shows "No media playing"; YouTube 15 s (L then right arrow) and 30 s; Require a key with Control and Command.
 - The hardened build is installed and runs (2026-12-11). The owner confirmed by hand: no setup card (Accessibility kept), Sleep works. Not yet tested: a real Sparkle update.
-- Updates (Sparkle 2.10.1): owner runs `generate_keys` and puts the public key in Info.plist as `SUPublicEDKey`; until then the updater stays off. Not yet tested end to end: release 0.1.1 with `Scripts/release.sh`, then check that 0.1.0 finds and installs it and keeps Accessibility.
+- Updates (Sparkle 2.10.1): the public key is in Info.plist (`SUPublicEDKey`). Not yet tested end to end: release 0.1.1 with `Scripts/release.sh`, then check that 0.1.0 finds and installs it. Expect Accessibility to drop (new ad-hoc identity); the setup card and the auto-install row tell users to remove and re-add MacPad+.
 1. Hand test on a real trackpad, then merge or push (ask first):
    - 10 slow and fast slides per side edge; lift mid-slide, add a second finger, slide off the pad. The pointer returns every time.
    - HUD at Bottom, then Beside the edge (left, right, top; Swap sides on; an external display).
@@ -70,7 +70,6 @@
 - Minimum macOS 13.0.
 - `MTDeviceCreateList` with the largest minimum surface dimension: `MTDeviceCreateDefault` returned the Touch Bar.
 - Trackpad y grows upward, so the delta is not inverted.
-- Keyboard backlight reads through `CoreBrightness` but writes with illumination key events: the private setter was a no-op.
 - The cursor event tap is on only while the pointer is frozen, so pointer moves don't pass through this app's main thread all day.
 - Feedback (haptic and HUD) comes before a corner action, because Lock and Sleep swallow anything after.
 - Sleep uses the loginwindow Apple event: `pmset sleepnow` right after a touch reached only dark wake.

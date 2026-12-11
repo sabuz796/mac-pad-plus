@@ -21,6 +21,12 @@ All notable changes to MacPad+ are listed here.
 - A bottom swipe works only while something plays. Otherwise the HUD says "No media playing". Double-tap to play or pause still works anytime.
 
 ### Fixed
+- After an update, the setup card and the auto-install setting say to remove MacPad+ from Accessibility and add it again. Turning the switch off and on is not enough.
+- The Settings map comes first on the Trackpad page, fully in view. On hover it shows one line, "Area Full · Width 5%", that no longer runs into the readouts or corner buttons.
+- A finger that only rests on the top edge, or just misses a top corner, no longer shows the keyboard HUD. The maps and the Try it checks light up only when a slide changes a level.
+- The last onboarding page says "You're set" only when the trackpad reads and Accessibility is on. Otherwise it names the missing step with its button. Skip is gone from that page.
+- Short HUD messages such as "Muted" use a narrower pill.
+- "Top edge" and "Bottom edge" replace "Top middle" and "Bottom middle". README fixes: Swap sides, the keyboard light and Accessibility, the time to install.
 - The Settings map's edges are no longer buttons that only drew a ring; only the corners open something. Hover outlines are near-square like the real zones, and their values read "Area 50%" and "Width 15%".
 - In light mode, the yellow brightness rail has a thin edge, so the level shows without color.
 - One name for the Accessibility button everywhere: "Open Accessibility Settings". The setup card says where to turn MacPad+ on, lists the same features as onboarding, and hides its steps when the trackpad itself fails. "Buzz on mute" is now "Firmer click on mute".

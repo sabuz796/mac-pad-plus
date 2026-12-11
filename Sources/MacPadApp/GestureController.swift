@@ -54,6 +54,7 @@ final class GestureController {
     private var keyboardStep: Int = -1
     // Where a keyboard slide locked, the zero of its rise.
     private var keyboardAnchorY: Float?
+    private var slideAnnounced = false
     private var keyboardTrusted = false
     private var cursorFrozen = false
     private var gestureActive = false
@@ -222,15 +223,13 @@ final class GestureController {
                 keyboardAnchorY = nil
                 if target == .keyboard {
                     keyboardStep = Int((startValue * Float(keyboardSteps)).rounded())
-                    // Shows the light's level as soon as the finger lands.
-                    showKeyboardHUD(startValue, settings: settings)
                 }
                 if settings.cursorFreeze {
                     freezeCursor()
                 }
-                DispatchQueue.main.async { [weak self] in
-                    self?.model.lastGestureEdge = edge
-                }
+                // Lit on the first level change, not on touch-down, so a
+                // resting finger or a near miss on a corner shows nothing.
+                slideAnnounced = false
             }
 
         case .moved(let edge, let delta, let fine):
@@ -251,6 +250,7 @@ final class GestureController {
             if abs(systemValue - lastSystemValue) > 0.0001 {
                 lastSystemValue = systemValue
                 write(systemValue, for: target)
+                announce(edge)
                 DispatchQueue.main.async { [weak self] in
                     guard let self else { return }
                     if target == .brightness {
@@ -645,6 +645,7 @@ final class GestureController {
         let smooth = mapper.quantized(value, steps: smoothSteps)
         guard abs(smooth - lastSystemValue) > 0.0001 else { return }
         lastSystemValue = smooth
+        announce(.top)
 
         // The setter glides. The illumination keys move in 16 steps and stay
         // as the fallback for when macOS has turned the light off.
@@ -664,6 +665,15 @@ final class GestureController {
             DispatchQueue.main.async { [weak self] in
                 self?.haptics.tick(strength: settings.haptics, atLimit: atLimit)
             }
+        }
+    }
+
+    /// Lights the edge on the maps and ticks it in Try it, once per slide.
+    private func announce(_ edge: Edge) {
+        guard !slideAnnounced else { return }
+        slideAnnounced = true
+        DispatchQueue.main.async { [weak self] in
+            self?.model.lastGestureEdge = edge
         }
     }
 

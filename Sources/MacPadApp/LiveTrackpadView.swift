@@ -9,7 +9,7 @@ enum PadPart: Hashable {
 
 /// The trackpad as the app's signature object. The side rails fill with the
 /// live levels, the corners show their actions, and the edge just slid
-/// lights up. With a selection binding, every edge and corner is a button.
+/// lights up. With a selection binding, every corner is a button.
 struct LiveTrackpadView: View {
     @ObservedObject var model: AppModel
     let settings: AppSettings
@@ -65,20 +65,15 @@ struct LiveTrackpadView: View {
                 if activeHeight != nil {
                     areaHandle(.left, size: size)
                     areaHandle(.right, size: size)
-                    let percent = Int((activeShare * 100).rounded())
-                    // Above the handle, clear of the zone outline, and named,
-                    // so it does not read as a level.
-                    handleLabel(
-                        percent >= 100 ? "Area Full" : "Area \(percent)%",
-                        x: railX(.left, size: size) + 34,
-                        y: viewY(band.upperBound, size) - 13
-                    )
                 }
-                if edgeWidth != nil {
+                if let activeHeight, let edgeWidth {
+                    let area = Int((activeHeight.wrappedValue * 100).rounded())
+                    // One line in the free space under the top bar: labels by
+                    // the handles ran into the readouts and corner buttons.
                     handleLabel(
-                        "Width \(Int((widthShare * 100).rounded()))%",
-                        x: size.width * widthShare + 34,
-                        y: viewY((band.lowerBound + band.upperBound) / 2, size) + 16
+                        "Area \(area >= 100 ? "Full" : "\(area)%") · Width \(Int((edgeWidth.wrappedValue * 100).rounded()))%",
+                        x: size.width / 2,
+                        y: size.height * 0.24
                     )
                 }
 

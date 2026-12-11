@@ -268,7 +268,7 @@ final class HUDPanel: NSPanel {
         setVertical(false)
         // As wide as the text, so "Could not open Mission Control" is not cut;
         // a very long app name truncates at the end.
-        resize(NSSize(width: min(max(260, hudView.width(for: text)), 420), height: 86))
+        resize(NSSize(width: min(max(150, hudView.width(for: text)), 420), height: 86))
         hudView.update(messageSymbol: symbol, text: text)
         present(duration: duration, placement: .bottom)
     }

@@ -10,7 +10,7 @@
   <a href="https://github.com/sabuz796/mac-pad-plus/releases/latest/download/MacPadPlus.dmg"><img src="https://img.shields.io/badge/Download_for_Mac-DMG-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac"></a>
 </p>
 
-![MacPad+ in 23 seconds: sliding the trackpad edges changes brightness, volume and the keyboard light, and a double-tap on a corner opens a menu of 12 actions.](docs/brag.gif)
+![MacPad+ in 23 seconds: sliding the trackpad edges changes brightness, volume and the keyboard light, and a double-tap on a corner runs the action you picked for it.](docs/brag.gif)
 
 MacPad+ is a small, free app. It lives in the menu bar, the strip at the top of your screen near the clock. It is open source under the MIT license.
 
@@ -20,7 +20,7 @@ MacPad+ is a small, free app. It lives in the menu bar, the strip at the top of 
 |---|---|
 | Slide up or down along the **left edge** | Screen brightness goes up or down |
 | Slide up or down along the **right edge** | Volume goes up or down |
-| Pull down from the **top edge** | The keyboard light turns on. The lower you pull, the brighter it gets |
+| Pull down from the **top edge** | The keyboard light gets brighter. Push back up to dim it |
 | Swipe left or right along the **bottom edge** | Previous or next song. On YouTube, back or forward 10, 15 or 30 seconds (you pick). Works only while something plays |
 | Double-tap the **bottom edge** | Play or pause |
 | Double-tap a **corner** | An action you pick, like Mute or Lock screen |
@@ -35,7 +35,7 @@ While you slide, you feel a small tick, and a level bar shows on the screen.
 
 - A Mac with macOS 13 (Ventura) or newer.
 - A MacBook with a built-in trackpad. A Magic Trackpad may work, but it is not tested yet.
-- About 30 minutes the first time. Most of it is the Xcode download.
+- To build it yourself: about 30 minutes the first time, most of it the Xcode download. The DMG needs only a few minutes.
 
 ## Install it
 
@@ -99,7 +99,7 @@ A welcome window opens and walks you through setup.
 1. **Give it Accessibility access.** Click **Open Accessibility Settings**. In the list under Privacy & Security > Accessibility, turn on the switch next to MacPad+. Your Mac may ask for your password. Then go back to the welcome window.
 2. **Try it.** Slide along each edge. The window ticks off each one that works.
 
-Why Accessibility? It lets MacPad+ notice when you type, so a resting palm does not change the volume. It also lets MacPad+ press keys for you, for example for the keyboard light, Lock screen and Screenshot. The left and right edges work even without it.
+Why Accessibility? It lets MacPad+ notice when you type, so a resting palm does not change the volume. It also lets MacPad+ press keys for you, for example for Lock screen and Screenshot, and for the keyboard light when macOS has turned it off. The left and right edges work even without it.
 
 When setup is done, look for the MacPad+ icon in the menu bar. Click it to see your levels, turn MacPad+ off and on, open **Settings…** or quit.
 
@@ -107,7 +107,7 @@ When setup is done, look for the MacPad+ icon in the menu bar. Click it to see y
 
 Click the menu bar icon, then **Settings…**.
 
-- **Trackpad:** click a corner on the trackpad picture and pick its action from the list. Click a side edge, then turn on **Swap sides** to put volume on the left. **Edge width** sets how wide the edges are.
+- **Trackpad:** click a corner on the trackpad picture and pick its action from the list. Turn on **Swap sides** under Side edges to put volume on the left. **Edge width** sets how wide the edges are.
 - **Feedback:** how strong the tick feels, and where the level bar shows.
 - **General:** **Launch at login**, and how often MacPad+ looks for updates.
 
@@ -124,8 +124,8 @@ Hold Shift and Option while you slide to move in small steps.
 - In Settings > Trackpad, check that **Require a key** is off. When it is on, every gesture needs the key you picked held down.
 - A side slide must start inside the active area. In Settings > Trackpad, drag the blue handle on a side rail up to the top for the whole edge.
 
-**The keyboard light, Lock screen or Screenshot do nothing.**
-These need Accessibility. Open System Settings > Privacy & Security > Accessibility and check that MacPad+ is on. If it already looks on, select MacPad+, click the minus (−) button to remove it, then add it again with the plus (+) button.
+**Lock screen or Screenshot do nothing, or the keyboard light stays off.**
+These need Accessibility (the keyboard light only when macOS has turned it off). Open System Settings > Privacy & Security > Accessibility and check that MacPad+ is on. If it already looks on, select MacPad+, click the minus (−) button to remove it, then add it again with the plus (+) button.
 
 **Terminal says `xcode-select: error` or asks for developer tools.**
 Open Xcode once and let it finish installing. If the error stays, paste this line into Terminal and enter your Mac password when asked:

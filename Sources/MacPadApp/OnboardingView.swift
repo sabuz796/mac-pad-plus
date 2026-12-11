@@ -37,10 +37,13 @@ struct OnboardingView: View {
                 Text("MacPad+")
                     .font(.system(.headline, design: .rounded).weight(.semibold))
                 Spacer()
+                // Hidden, not removed, on the last page, so the header keeps its height.
                 Button("Skip", action: onSkip)
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                     .accessibilityLabel("Skip onboarding")
+                    .opacity(page == 4 ? 0 : 1)
+                    .disabled(page == 4)
             }
             .padding(20)
 
@@ -113,9 +116,9 @@ struct OnboardingView: View {
                 }
                 GridRow {
                     if model.keyboardAvailable {
-                        legend("keyboard", "Top middle: keyboard light")
+                        legend("keyboard", "Top edge: keyboard light")
                     }
-                    legend("playpause.fill", "Bottom middle: media")
+                    legend("playpause.fill", "Bottom edge: media")
                 }
             }
 
@@ -248,14 +251,31 @@ struct OnboardingView: View {
     }
 
     private var donePage: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "checkmark.circle.fill")
+        // The check only when setup worked; otherwise the step still missing,
+        // with the same one button the menu panel's card gives.
+        let ready = model.gestureAvailable && permission.granted
+        return VStack(spacing: 16) {
+            Image(systemName: ready ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                 .font(.system(size: 48))
-                .foregroundStyle(appleGreen)
+                .foregroundStyle(ready ? appleGreen : Color(nsColor: .systemOrange))
                 .accessibilityHidden(true)
 
-            Text("You're set")
+            Text(ready ? "You're set" : "Almost set")
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
+
+            if !model.gestureAvailable {
+                Text("MacPad+ cannot read the trackpad yet.")
+                    .foregroundStyle(.secondary)
+                Button("Try Again") { model.onRetryTrackpad?() }
+                    .controlSize(.large)
+            } else if !permission.granted {
+                Text("Corner actions, the media strip, the typing guard and the pointer freeze need Accessibility.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 420)
+                Button("Open Accessibility Settings") { permission.request() }
+                    .controlSize(.large)
+            }
 
             Text("MacPad+ lives in the menu bar. Click the icon to see levels, change settings, or quit.")
                 .foregroundStyle(.secondary)

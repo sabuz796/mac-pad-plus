@@ -149,7 +149,7 @@ struct SettingsView: View {
 
             toggleRow(
                 "Install updates automatically",
-                detail: "Downloads a new version in the background and installs it when MacPad+ quits.",
+                detail: "Downloads a new version in the background and installs it when MacPad+ quits. After each update, remove MacPad+ from Accessibility with − and add it again.",
                 isOn: $updater.installsAutomatically
             )
             .disabled(!updater.checksAutomatically)
@@ -181,8 +181,29 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var trackpad: some View {
-        // The four gestures come first, so the top and bottom ones are seen
-        // without finding their thin bars on the map.
+        // The map first, fully in view when the pane opens.
+        Section {
+            VStack(spacing: 8) {
+                LiveTrackpadView(
+                    model: model,
+                    settings: store.settings,
+                    selection: $selection,
+                    cornerEditor: { AnyView(cornerEditor($0)) },
+                    activeHeight: $store.settings.activeHeight,
+                    edgeWidth: $store.settings.edgeWidth
+                )
+                    .frame(width: 380, height: 235)
+
+                Text("Click a corner to pick its action. Point at the map to drag the active area and the edge width.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
+        }
+
+        // Under the map: the top and bottom gestures are named here, since
+        // their bars on the map are thin.
         Section("Gestures") {
             ForEach(["Left", "Right"], id: \.self) { side in
                 let brightness = (side == "Left") != store.settings.swapSides
@@ -194,7 +215,7 @@ struct SettingsView: View {
             }
             gestureRow(
                 "keyboard",
-                "Top middle · Keyboard light",
+                "Top edge · Keyboard light",
                 detail: model.keyboardAvailable
                     ? "Pull down from the top to brighten the light, push back up to dim it."
                     : "This Mac has no keyboard light.",
@@ -204,7 +225,7 @@ struct SettingsView: View {
             )
             gestureRow(
                 "playpause.fill",
-                "Bottom middle · Media",
+                "Bottom edge · Media",
                 detail: "While something plays, swipe for the next or previous track, or to skip on YouTube. Double-tap to play or pause.",
                 isOn: $store.settings.mediaStripEnabled
             )
@@ -225,26 +246,6 @@ struct SettingsView: View {
                     }
                 }
             }
-        }
-
-        Section {
-            VStack(spacing: 8) {
-                LiveTrackpadView(
-                    model: model,
-                    settings: store.settings,
-                    selection: $selection,
-                    cornerEditor: { AnyView(cornerEditor($0)) },
-                    activeHeight: $store.settings.activeHeight,
-                    edgeWidth: $store.settings.edgeWidth
-                )
-                    .frame(width: 380, height: 235)
-
-                Text("Click a corner to pick its action. Point at the map to drag the active area and the edge width.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 4)
         }
 
         // Always shown: hidden after a click on the top bar, bottom bar or a
