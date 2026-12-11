@@ -42,10 +42,15 @@ final class ContactTrackerTests: XCTestCase {
             var previous: [Int32: Float] = [:]
             for (index, subset) in sequence.enumerated() {
                 let y = Float(index) * 0.1
-                let frame = tracker.update(
-                    contacts: subset.map { contact($0, x: Float($0) * 0.1, y: y) },
-                    timestamp: Double(index)
-                )
+                // Distinct non-zero values, so a zeroed or dropped field fails the equality below.
+                let inputs = subset.map { id -> TouchSample in
+                    var input = contact(id, x: Float(id) * 0.1 + 0.05, y: y)
+                    input.minorAxis = Float(id) + 1
+                    input.majorAxis = Float(id) + 5
+                    input.timestamp = 10 + Double(index)
+                    return input
+                }
+                let frame = tracker.update(contacts: inputs, timestamp: Double(index))
                 let samples = frame?.samples ?? []
                 let seen = samples.map(\.id)
                 XCTAssertEqual(Set(seen).count, seen.count, "\(sequence)")
@@ -54,6 +59,11 @@ final class ContactTrackerTests: XCTestCase {
                 for id in subset {
                     let phase = samples.first { $0.id == id }?.phase
                     XCTAssertEqual(phase, previous[id] == nil ? .began : .moved, "\(sequence)")
+                    var output = samples.first { $0.id == id }
+                    output?.phase = .moved
+                    var expected = inputs.first { $0.id == id }
+                    expected?.phase = .moved
+                    XCTAssertEqual(output, expected, "\(sequence)")
                 }
                 for sample in samples where sample.phase == .ended {
                     XCTAssertNotNil(previous[sample.id], "\(sequence)")
