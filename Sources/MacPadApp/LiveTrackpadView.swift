@@ -312,8 +312,8 @@ struct LiveTrackpadView: View {
         // In the corner square itself (8% of the pad each way), clear of
         // the rails, which start a gap past it.
         let inset = CGFloat(EdgeZone().cornerSize) / 2
-        let x = corner == .topLeft || corner == .bottomLeft ? size.width * inset : size.width * (1 - inset)
-        let y = corner == .topLeft || corner == .topRight ? max(size.height * inset, 11) : size.height - max(size.height * inset, 11)
+        let x = corner == .topLeft || corner == .bottomLeft ? max(size.width * inset, 15) : size.width - max(size.width * inset, 15)
+        let y = corner == .topLeft || corner == .topRight ? max(size.height * inset, 13) : size.height - max(size.height * inset, 13)
         let symbol = action?.symbolName ?? (isEditing ? "plus" : nil)
 
         return pick(.corner(corner), label: "\(corner.displayName) corner, \(action?.displayName ?? "no action")") {
@@ -322,13 +322,13 @@ struct LiveTrackpadView: View {
                 Circle().strokeBorder(Color.primary.opacity(action == nil ? 0.18 : 0), lineWidth: 1)
                 if let symbol {
                     Image(systemName: symbol)
-                        .font(.system(size: 8, weight: .bold))
+                        .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 16, height: 16)
-            .overlay(ring(on: isSelected(.corner(corner)), radius: 11))
-            .frame(width: 24, height: 24)
+            .frame(width: 20, height: 20)
+            .overlay(ring(on: isSelected(.corner(corner)), radius: 13))
+            .frame(width: 26, height: 26)
         }
         .popover(
             isPresented: Binding(

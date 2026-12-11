@@ -236,7 +236,7 @@ struct SettingsView: View {
                     activeHeight: $store.settings.activeHeight,
                     edgeWidth: $store.settings.edgeWidth
                 )
-                    .frame(width: 340, height: 210)
+                    .frame(width: 380, height: 235)
 
                 Text("Click an edge or a corner to change it. Point at the map to drag the active area and the edge width.")
                     .font(.caption)
