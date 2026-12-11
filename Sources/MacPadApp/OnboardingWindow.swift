@@ -3,6 +3,10 @@ import SwiftUI
 
 final class OnboardingWindow: NSObject, NSWindowDelegate {
     private let window: NSWindow
+
+    var isOnScreen: Bool {
+        window.isVisible
+    }
     var onClose: (() -> Void)?
 
     init(

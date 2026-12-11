@@ -7,6 +7,8 @@ import SwiftUI
 /// click always toggles it deterministically.
 final class StatusItemController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    var isPanelOpen: Bool { panel.isVisible }
+
     private let panel = NSPanel(
         contentRect: NSRect(x: 0, y: 0, width: 320, height: 380),
         styleMask: [.borderless, .nonactivatingPanel],

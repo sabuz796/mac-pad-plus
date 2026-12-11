@@ -226,15 +226,12 @@ struct SettingsView: View {
 
         Section {
             VStack(spacing: 8) {
-                LiveTrackpadView(
+                RulerMap(
                     model: model,
-                    settings: store.settings,
+                    store: store,
                     selection: $selection,
-                    cornerEditor: { AnyView(cornerEditor($0)) },
-                    activeHeight: $store.settings.activeHeight,
-                    edgeWidth: $store.settings.edgeWidth
+                    cornerEditor: { AnyView(cornerEditor($0)) }
                 )
-                    .frame(width: 340, height: 210)
 
                 Text("Click an edge or a corner to change it. Drag the blue handles to set the active area and the edge width.")
                     .font(.caption)

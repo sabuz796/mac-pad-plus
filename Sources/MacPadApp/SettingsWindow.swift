@@ -37,6 +37,12 @@ final class SettingsWindow {
         window.center()
     }
 
+    /// Shown, so its map is kept live. Occlusion is not checked: it updates
+    /// after the window opens and would stop the watch at once.
+    var isOnScreen: Bool {
+        window.isVisible
+    }
+
     func show() {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)

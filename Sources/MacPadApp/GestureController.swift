@@ -40,6 +40,8 @@ final class GestureController {
     // One pending value per level, so a quick switch of edges drops nothing.
     private var pendingWrites: [LevelTarget: Float] = [:]
     private var writeScheduled = false
+    // When the last level write ran, read and written on writeQueue only.
+    private var lastWriteTime: Double = 0
 
     private let lock = NSLock()
     private var snapshot: AppSettings
@@ -626,6 +628,7 @@ final class GestureController {
             pendingWrites[target] = nil
             writeLock.unlock()
             setValue(value, for: target)
+            lastWriteTime = CACurrentMediaTime()
         }
     }
 
@@ -696,9 +699,20 @@ final class GestureController {
         let muted = volume.isMuted()
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            self.model.brightness = brightnessValue
-            self.model.volume = volumeValue
-            self.model.volumeMuted = muted
+            // Only real changes, so a live poll does not redraw every map.
+            if abs(self.model.brightness - brightnessValue) > 0.002 { self.model.brightness = brightnessValue }
+            if abs(self.model.volume - volumeValue) > 0.002 { self.model.volume = volumeValue }
+            if self.model.volumeMuted != muted { self.model.volumeMuted = muted }
+        }
+    }
+
+    /// One live read, for a map on screen. Keys and Control Center change
+    /// levels without telling the app. Skipped right after a slide's write,
+    /// whose level the model already shows, so the rail never steps back.
+    func pollLevels() {
+        writeQueue.async { [weak self] in
+            guard let self, CACurrentMediaTime() - self.lastWriteTime > 0.4 else { return }
+            self.refreshLevels()
         }
     }
 

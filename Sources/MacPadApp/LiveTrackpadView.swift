@@ -154,6 +154,12 @@ struct LiveTrackpadView: View {
             Rectangle().fill(tint)
                 .frame(width: side, height: band)
                 .position(x: size.width - side / 2, y: size.height - band / 2)
+            // Stripes where a side slide cannot start.
+            ForEach([MacPadCore.Edge.left, .right], id: \.self) { edge in
+                Hatch()
+                    .frame(width: side, height: max(size.height - band, 0))
+                    .position(x: edge == .left ? side / 2 : size.width - side / 2, y: (size.height - band) / 2)
+            }
             Rectangle().fill(tint.opacity(0.6))
                 .frame(width: size.width - 2 * corner, height: strip)
                 .position(x: size.width / 2, y: strip / 2)
@@ -444,5 +450,19 @@ struct LiveTrackpadView: View {
             }
         }
         return parts.joined(separator: ". ")
+    }
+}
+
+/// Diagonal stripes for a part of the pad that does nothing.
+private struct Hatch: View {
+    var body: some View {
+        Canvas { context, size in
+            var path = Path()
+            for x in stride(from: -size.height, to: size.width, by: 6) {
+                path.move(to: CGPoint(x: x, y: size.height))
+                path.addLine(to: CGPoint(x: x + size.height, y: 0))
+            }
+            context.stroke(path, with: .color(.primary.opacity(0.18)), lineWidth: 1)
+        }
     }
 }
