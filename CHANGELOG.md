@@ -2,7 +2,7 @@
 
 All notable changes to MacPad+ are listed here.
 
-## [Unreleased]
+## [0.1.0] - 2026-12-11
 
 ### Added
 - The menu panel shows a map of your trackpad. The side rails show the brightness and volume levels.

@@ -19,3 +19,5 @@ release/
 *private*key*
 # Launch video output from /brag (large rendered frames).
 brag-output/
+# Release zips and feeds from Scripts/release.sh. They go to GitHub Releases, not git.
+release/
