@@ -1,8 +1,14 @@
-# MacPad+
+<p align="center">
+  <img src="docs/icon.png" width="128" height="128" alt="MacPad+ app icon">
+</p>
 
-Slide a finger along the edge of your MacBook trackpad to change the brightness, the volume and the keyboard light.
+<h1 align="center">MacPad+</h1>
 
-[![Download for Mac](https://img.shields.io/badge/Download_for_Mac-DMG-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/sabuz796/mac-pad-plus/releases/latest/download/MacPadPlus.dmg)
+<p align="center">Slide a finger along the edge of your MacBook trackpad to change the brightness, the volume and the keyboard light.</p>
+
+<p align="center">
+  <a href="https://github.com/sabuz796/mac-pad-plus/releases/latest/download/MacPadPlus.dmg"><img src="https://img.shields.io/badge/Download_for_Mac-DMG-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac"></a>
+</p>
 
 ![MacPad+ in 23 seconds: sliding the trackpad edges changes brightness, volume and the keyboard light, and a double-tap on a corner opens a menu of 12 actions.](docs/brag.gif)
 
