@@ -4,7 +4,7 @@
 2026-12-11
 
 ## Branch
-`100x/live-trackpad`, from `main` at the audit commit. Not pushed.
+`100x/live-trackpad`, pushed; `main` fast-forwarded to it. Released as v0.1.0 (2026-12-11, ad hoc, GitHub release marked latest with the zip and signed appcast.xml).
 
 ## State
 - MacPad+ 0.1.0 (build 1) is a working prototype. It builds and passes 66 unit tests.
