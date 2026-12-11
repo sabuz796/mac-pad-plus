@@ -165,8 +165,10 @@ struct LiveTrackpadView: View {
     private func zones(size: CGSize) -> some View {
         let side = size.width * widthShare
         let strip = size.height * widthShare
-        let bandHeight = size.height * (band.upperBound - band.lowerBound)
-        let bandMid = viewY((band.lowerBound + band.upperBound) / 2, size)
+        // The whole side edge up to the active height: a slide can start at
+        // its ends too, by moving clearly up or down (GestureEngine).
+        let sideHeight = size.height * min(activeShare, 1)
+        let sideMid = viewY(min(activeShare, 1) / 2, size)
         let corner = size.width * 0.08
         // A strip that reaches into a side band stops at it: there the
         // engine starts the side slide.
@@ -186,9 +188,9 @@ struct LiveTrackpadView: View {
             isSelected(.edge(edge)) ? 1 : (reveal ? hover * 0.35 : 0)
         }
         return ZStack {
-            outline(side, bandHeight).position(x: side / 2, y: bandMid)
+            outline(side, sideHeight).position(x: side / 2, y: sideMid)
                 .opacity(shown(.left, 1))
-            outline(side, bandHeight).position(x: size.width - side / 2, y: bandMid)
+            outline(side, sideHeight).position(x: size.width - side / 2, y: sideMid)
                 .opacity(shown(.right, 1))
             outline(size.width - 2 * topInset, strip).position(x: size.width / 2, y: strip / 2)
                 .opacity(shown(.top, 0.75))

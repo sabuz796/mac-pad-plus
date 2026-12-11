@@ -27,7 +27,7 @@ MacPad+ is a small, free app. It lives in the menu bar, the strip at the top of 
 
 The rest of the trackpad works exactly as before. Only a one-finger slide that starts right at the edge counts.
 
-Every slide moves the level from where it is. At 50%, a slide up goes above 50% and a slide down goes below it, wherever your finger lands. To go further, lift your finger and slide again. A side slide starts between the corners, with a little room left free next to each corner.
+Every slide moves the level from where it is. At 50%, a slide up goes above 50% and a slide down goes below it, wherever your finger lands. To go further, lift your finger and slide again. With the active area at Full, a side slide works along the whole edge. Near a corner, move your finger clearly up or down (about 4 mm) and it becomes a slide. A tap there stays a corner tap.
 
 While you slide, you feel a small tick, and a level bar shows on the screen.
 

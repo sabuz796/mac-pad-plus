@@ -227,6 +227,75 @@ final class GestureEngineTests: XCTestCase {
         )
     }
 
+    // MARK: Slides from the ends of a side edge (owner, 2026-12-11: Full is the whole edge)
+
+    private func run(_ engine: GestureEngine, _ steps: [(TouchSample.Phase, Float, Float, Double)], edges: EdgeZone? = nil) -> [[GestureEvent]] {
+        steps.map { engine.process(frame: frame([(1, $0.0, $0.1, $0.2, 7.0, 7.5)], at: $0.3), fine: false, edges: edges ?? zone) }
+    }
+
+    func testBottomEndStartsASlideAfterAClearMove() {
+        let out = run(GestureEngine(), [(.began, 0.02, 0.03, 1), (.moved, 0.02, 0.06, 1.05), (.moved, 0.02, 0.09, 1.10), (.moved, 0.02, 0.20, 1.20), (.ended, 0.02, 0.20, 1.30)])
+        XCTAssertEqual(out[0], [])
+        XCTAssertEqual(out[1], [], "under the start distance it is still a corner tap")
+        XCTAssertEqual(out[2], [.began(.left)])
+        assertMoved(out[3], edge: .left, delta: 0.12, fine: false)
+        XCTAssertEqual(out[4], [.ended(.left)])
+    }
+
+    func testTopEndStartsASlideMovingDown() {
+        let out = run(GestureEngine(), [(.began, 0.98, 0.97, 1), (.moved, 0.98, 0.90, 1.10), (.moved, 0.98, 0.80, 1.20)])
+        XCTAssertEqual(out[0], [])
+        XCTAssertEqual(out[1], [.began(.right)])
+        assertMoved(out[2], edge: .right, delta: -0.12, fine: false)
+    }
+
+    func testCornerGapStartsASlideAfterAClearMove() {
+        let out = run(GestureEngine(), [(.began, 0.02, 0.10, 1), (.moved, 0.02, 0.16, 1.10)])
+        XCTAssertEqual(out[0], [])
+        XCTAssertEqual(out[1], [.began(.left)])
+    }
+
+    func testCornerDoubleTapWithSmallDriftStillFires() {
+        let out = run(GestureEngine(), [(.began, 0.02, 0.03, 1), (.moved, 0.02, 0.06, 1.05), (.began, 0.02, 0.03, 1.2)])
+        XCTAssertEqual(out[1], [])
+        XCTAssertEqual(out[2], [.cornerDoubleTap(.bottomLeft)])
+    }
+
+    func testSlideFromACornerIsNotTheFirstTapOfADoubleTap() {
+        let out = run(GestureEngine(), [(.began, 0.02, 0.03, 1), (.moved, 0.02, 0.10, 1.05), (.ended, 0.02, 0.10, 1.10), (.began, 0.02, 0.03, 1.2)])
+        XCTAssertEqual(out[1], [.began(.left)])
+        XCTAssertEqual(out[2], [.ended(.left)])
+        XCTAssertEqual(out[3], [])
+    }
+
+    func testInnerCornerSquareNeverStartsASlide() {
+        // x 0.07 is in the corner square but outside the 5% side column.
+        let out = run(GestureEngine(), [(.began, 0.07, 0.03, 1), (.moved, 0.07, 0.15, 1.10), (.moved, 0.07, 0.25, 1.20)])
+        XCTAssertEqual(out.flatMap { $0 }, [])
+    }
+
+    func testSidewaysMoveFromACornerStartsNoSlide() {
+        let out = run(GestureEngine(), [(.began, 0.02, 0.03, 1), (.moved, 0.10, 0.05, 1.10), (.moved, 0.20, 0.06, 1.20)])
+        XCTAssertEqual(out.flatMap { $0 }, [])
+    }
+
+    func testEdgeEndTouchDuringTypingNeverBecomesASlide() {
+        // The finger rests on the edge end, the user types, then the finger moves.
+        let engine = GestureEngine()
+        var out = run(engine, [(.began, 0.02, 0.03, 1)])
+        engine.noteTyping(at: 1.1)
+        out += run(engine, [(.moved, 0.02, 0.04, 1.5), (.moved, 0.02, 0.20, 2.0), (.moved, 0.02, 0.30, 2.1)])
+        XCTAssertEqual(out.flatMap { $0 }, [])
+    }
+
+    func testTopEndIsOffBelowAFullActiveArea() {
+        let half = EdgeZone(activeHeight: 0.5)
+        let top = run(GestureEngine(), [(.began, 0.02, 0.97, 1), (.moved, 0.02, 0.85, 1.10)], edges: half)
+        XCTAssertEqual(top.flatMap { $0 }, [])
+        let bottom = run(GestureEngine(), [(.began, 0.02, 0.03, 1), (.moved, 0.02, 0.10, 1.10)], edges: half)
+        XCTAssertEqual(bottom[1], [.began(.left)])
+    }
+
     func testEveryCornerDoubleTap() {
         let corners: [(Corner, Float, Float)] = [
             (.topLeft, 0.02, 0.98),

@@ -43,6 +43,9 @@ public final class GestureEngine {
     // The contact that completed the last corner double tap. Its remaining
     // frames are ignored until it lifts, so a third tap cannot fire again.
     private var lastFiredContactID: Int32?
+    // A finger that landed on the end of a side edge, which may still turn
+    // out to be a corner tap.
+    private var sideEndTouch: (id: Int32, edge: Edge, start: CGPoint, startTime: Double)?
 
     public var typingCooldown: Double = 0.80
     public var cornerDoubleTapWindow: Double = 0.35
@@ -54,6 +57,9 @@ public final class GestureEngine {
     public var axisLockThreshold: Float = 0.012
     public var warmupDuration: Double = 0.06
     public var warmupDistance: Float = 0.05
+    /// How far a finger that landed on the end of a side edge must move up
+    /// or down before it is a slide, not a corner tap (about 4 mm).
+    public var sideEndStartDistance: Float = 0.05
     public var palmMinorLimit: Float = 6.5
     public var palmMajorLimit: Float = 9.2
 
@@ -80,10 +86,13 @@ public final class GestureEngine {
         pendingCornerTap = nil
         lastBottomTapTime = -.infinity
         lastFiredContactID = nil
+        sideEndTouch = nil
     }
 
     public func process(frame: TouchFrame, fine: Bool, edges: EdgeZone) -> [GestureEvent] {
         if frame.timestamp - lastTypingTime < typingCooldown {
+            // Like a side slide, an edge-end finger must land after typing.
+            sideEndTouch = nil
             let wasTracking: Bool
             if case .tracking = state {
                 wasTracking = true
@@ -111,6 +120,7 @@ public final class GestureEngine {
         switch state {
         case .idle:
             guard active.count == 1, let touch = active.first else {
+                sideEndTouch = nil
                 return []
             }
 
@@ -120,6 +130,29 @@ public final class GestureEngine {
             // slide can read small too, so palm detection needs both.
             if isLikelyPalm(touch) {
                 return []
+            }
+
+            if touch.phase == .began {
+                sideEndTouch = edges.sideEnd(at: point).map { (touch.id, $0, point, frame.timestamp) }
+            } else if let end = sideEndTouch, end.id == touch.id, touch.id != lastFiredContactID {
+                let dx = Float(point.x - end.start.x)
+                let dy = Float(point.y - end.start.y)
+                // A clear move up or down: a slide, and no longer a tap.
+                if abs(dy) >= sideEndStartDistance, abs(dy) >= abs(dx) * 1.2 {
+                    sideEndTouch = nil
+                    if pendingCornerTap?.contactID == touch.id { pendingCornerTap = nil }
+                    slideY = Float(point.y)
+                    // Locked at once and measured from the landing spot, so
+                    // the level moves on from here with no second warm-up.
+                    state = .tracking(Tracked(
+                        id: touch.id,
+                        edge: end.edge,
+                        start: end.start,
+                        startTime: end.startTime,
+                        axisLocked: true
+                    ))
+                    return [.began(end.edge)]
+                }
             }
 
             if let corner = edges.corner(at: point) {

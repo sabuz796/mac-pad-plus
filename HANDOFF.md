@@ -56,6 +56,7 @@
 - Ad-hoc builds lose Accessibility on every rebuild. A local self-signed certificate keeps the grant; README explains the setup.
 
 ## Decisions + why
+- Side slides can start at the edge ends (corner and gap, side column only, up to the active height) after a 0.05 move up or down (`EdgeZone.sideEnd`, `GestureEngine.sideEndStartDistance`). Owner, 2026-12-11: Full must mean the whole edge. A tap there stays a corner tap; a finger that rested before typing never converts.
 - Keyboard light writes with `setBrightness:forKeyboard:` (measured 2026-12-11 through the app service: 0.1, 0.35, 0.6, 0.9 set and read back without Accessibility), keys only when it fails or the light is suppressed.
 - Keyboard pull moves from the current level (owner, 2026-12-11): down brightens at the side rate (1.4); up dims, measured from where the slide locked, faster when needed so the pad rim is off. The top edge leaves little room above the finger, so that is the only way to dim.
 - Volume writes are slow (measured 2026-12-11: about 15 ms each, worst 43 ms; brightness under 0.3 ms). With 256 steps they blocked the gesture queue and made slides lag or stick, so writes moved to `writeQueue`.

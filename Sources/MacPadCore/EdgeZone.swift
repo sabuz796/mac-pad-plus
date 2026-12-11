@@ -113,6 +113,19 @@ public struct EdgeZone: Equatable, Sendable {
         return nil
     }
 
+    /// The ends of a side edge, past the side band: the corner and the gap
+    /// above or below it, in the side column only, up to the active height.
+    /// A finger here may be a corner tap, so it starts a side slide only once
+    /// it clearly moves up or down (GestureEngine).
+    public func sideEnd(at point: CGPoint) -> Edge? {
+        let x = Float(point.x)
+        let y = Float(point.y)
+        guard y <= activeHeight, !sideBand.contains(y) else { return nil }
+        if x <= width { return .left }
+        if x >= 1 - width { return .right }
+        return nil
+    }
+
     public func corner(at point: CGPoint) -> Corner? {
         let x = Float(point.x)
         let y = Float(point.y)
