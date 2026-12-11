@@ -319,6 +319,12 @@ final class GestureController {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.model.lastGestureEdge = .bottom
+                let sent = self.browserSkip.playPause(soundSources: self.nowPlaying.soundSources())
+                if sent == .noTarget {
+                    // Shown with the HUD off too, like "No media playing".
+                    self.showNotSetUp("Nothing to play here", settings)
+                    return
+                }
                 if settings.hudEnabled {
                     self.hud.showMessage(
                         symbol: "playpause.fill",
@@ -326,7 +332,7 @@ final class GestureController {
                         duration: settings.hudDuration
                     )
                 }
-                if !self.browserSkip.playPause() {
+                if sent == nil {
                     self.media.playPause()
                 }
             }

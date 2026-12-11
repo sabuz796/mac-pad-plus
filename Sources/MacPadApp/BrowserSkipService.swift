@@ -44,24 +44,32 @@ final class BrowserSkipService {
     }
 
     /// Toggles the video in the browser tab in front, when it is YouTube or
-    /// Facebook. Returns false otherwise, so the caller sends the system command.
-    func playPause() -> Bool {
+    /// a Facebook video and no other app makes sound. Nil: the caller sends
+    /// the system command. `.noTarget`: nothing was sent and nothing should be.
+    func playPause(soundSources: [String]?) -> YouTubeTarget.PlayPauseKey? {
         guard AXIsProcessTrusted(),
               let app = NSWorkspace.shared.frontmostApplication,
               let bundleID = app.bundleIdentifier,
               browsers.contains(bundleID) else {
-            return false
+            return nil
         }
         let element = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(element, 0.2)
         guard let key = YouTubeTarget.playPauseKey(
             windowTitle: focusedWindowTitle(element),
-            focusedRole: focusedRole(element)
+            url: focusedURL(element),
+            focusedRole: focusedRole(element),
+            browser: bundleID,
+            soundSources: soundSources
         ) else {
-            return false
+            return nil
         }
-        post(key: key == .k ? kKey : spaceKey, to: app.processIdentifier)
-        return true
+        switch key {
+        case .k: post(key: kKey, to: app.processIdentifier)
+        case .space: post(key: spaceKey, to: app.processIdentifier)
+        case .noTarget: break
+        }
+        return key
     }
 
     /// True when the front browser shows Facebook and only it makes sound:
@@ -76,7 +84,7 @@ final class BrowserSkipService {
         let element = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(element, 0.2)
         return YouTubeTarget.cannotSkip(
-            windowTitle: focusedWindowTitle(element),
+            url: focusedURL(element),
             browser: bundleID,
             soundSources: soundSources
         )
@@ -85,6 +93,26 @@ final class BrowserSkipService {
     private func focusedWindowTitle(_ app: AXUIElement) -> String? {
         guard let window = attribute(app, kAXFocusedWindowAttribute) else { return nil }
         return attribute(window as! AXUIElement, kAXTitleAttribute) as? String
+    }
+
+    /// The address of the page in front: the focused element's web area
+    /// holds it. Nil when focus is outside the page, such as the toolbar.
+    private func focusedURL(_ app: AXUIElement) -> String? {
+        guard var element = attribute(app, kAXFocusedUIElementAttribute).map({ $0 as! AXUIElement }) else {
+            return nil
+        }
+        // A page is rarely more than a few dozen levels deep; the cap keeps a
+        // broken tree from stalling the swipe.
+        for _ in 0..<40 {
+            AXUIElementSetMessagingTimeout(element, 0.2)
+            if attribute(element, kAXRoleAttribute) as? String == "AXWebArea" {
+                let url = attribute(element, kAXURLAttribute)
+                return (url as? URL)?.absoluteString ?? (url as? String)
+            }
+            guard let parent = attribute(element, kAXParentAttribute) else { return nil }
+            element = parent as! AXUIElement
+        }
+        return nil
     }
 
     private func focusedRole(_ app: AXUIElement) -> String? {

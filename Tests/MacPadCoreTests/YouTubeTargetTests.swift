@@ -14,39 +14,72 @@ final class YouTubeTargetTests: XCTestCase {
         XCTAssertFalse(YouTubeTarget.accepts(windowTitle: "", focusedRole: nil))
     }
 
+    let reel = "https://www.facebook.com/reel/1685112919826976"
+    let fx = "org.mozilla.firefox"
+
     func testFacebookWithOnlyTheBrowserPlayingCannotSkip() {
-        let title = "Reels | Facebook — Mozilla Firefox"
-        XCTAssertTrue(YouTubeTarget.cannotSkip(windowTitle: title, browser: "org.mozilla.firefox", soundSources: ["org.mozilla.firefox"]))
-        XCTAssertTrue(YouTubeTarget.cannotSkip(windowTitle: "(3) Facebook", browser: "com.google.Chrome", soundSources: ["com.google.Chrome.helper"]))
-        XCTAssertTrue(YouTubeTarget.cannotSkip(windowTitle: "Facebook", browser: "com.apple.Safari", soundSources: ["com.apple.WebKit.GPU"]))
+        XCTAssertTrue(YouTubeTarget.cannotSkip(url: reel, browser: fx, soundSources: [fx]))
+        XCTAssertTrue(YouTubeTarget.cannotSkip(url: "https://www.facebook.com/", browser: "com.google.Chrome", soundSources: ["com.google.Chrome.helper"]))
+        XCTAssertTrue(YouTubeTarget.cannotSkip(url: "https://m.facebook.com/watch/?v=1", browser: "com.apple.Safari", soundSources: ["com.apple.WebKit.GPU"]))
     }
 
     func testAMusicAppBehindFacebookStillGetsNext() {
-        XCTAssertFalse(YouTubeTarget.cannotSkip(windowTitle: "Facebook", browser: "org.mozilla.firefox", soundSources: ["org.mozilla.firefox", "com.spotify.client"]))
+        XCTAssertFalse(YouTubeTarget.cannotSkip(url: reel, browser: fx, soundSources: [fx, "com.spotify.client"]))
     }
 
     func testOtherPagesOrUnknownSoundKeepNext() {
-        XCTAssertFalse(YouTubeTarget.cannotSkip(windowTitle: "Spotify – Web Player", browser: "org.mozilla.firefox", soundSources: ["org.mozilla.firefox"]))
-        XCTAssertFalse(YouTubeTarget.cannotSkip(windowTitle: nil, browser: "org.mozilla.firefox", soundSources: ["org.mozilla.firefox"]))
+        // A page about Facebook is not Facebook: only the address counts.
+        XCTAssertFalse(YouTubeTarget.cannotSkip(url: "https://www.bbc.com/news/facebook-fined", browser: fx, soundSources: [fx]))
+        XCTAssertFalse(YouTubeTarget.cannotSkip(url: "https://notfacebook.com/reel/1", browser: fx, soundSources: [fx]))
+        XCTAssertFalse(YouTubeTarget.cannotSkip(url: nil, browser: fx, soundSources: [fx]))
         // Before macOS 14.2 the sound sources are unknown, and an empty list means none was found.
-        XCTAssertFalse(YouTubeTarget.cannotSkip(windowTitle: "Facebook", browser: "org.mozilla.firefox", soundSources: nil))
-        XCTAssertFalse(YouTubeTarget.cannotSkip(windowTitle: "Facebook", browser: "org.mozilla.firefox", soundSources: []))
+        XCTAssertFalse(YouTubeTarget.cannotSkip(url: reel, browser: fx, soundSources: nil))
+        XCTAssertFalse(YouTubeTarget.cannotSkip(url: reel, browser: fx, soundSources: []))
+    }
+
+    private func key(_ title: String?, _ url: String?, role: String? = "AXWebArea", sources: [String]? = ["org.mozilla.firefox"]) -> YouTubeTarget.PlayPauseKey? {
+        YouTubeTarget.playPauseKey(windowTitle: title, url: url, focusedRole: role, browser: fx, soundSources: sources)
     }
 
     func testPlayPauseGoesToTheTabInFront() {
-        XCTAssertEqual(YouTubeTarget.playPauseKey(windowTitle: "Lofi beats - YouTube — Mozilla Firefox", focusedRole: "AXWebArea"), .k)
-        XCTAssertEqual(YouTubeTarget.playPauseKey(windowTitle: "Facebook — Mozilla Firefox", focusedRole: "AXWebArea"), .space)
+        XCTAssertEqual(key("Lofi beats - YouTube — Mozilla Firefox", "https://www.youtube.com/watch?v=1"), .k)
+        XCTAssertEqual(key("Facebook — Mozilla Firefox", reel), .space)
+        XCTAssertEqual(key("Facebook", "https://www.facebook.com/watch/?v=1"), .space)
+        XCTAssertEqual(key("Facebook", "https://www.facebook.com/someone/videos/123"), .space)
+        // Paused: nothing plays, so the tab in front resumes.
+        XCTAssertEqual(key("Facebook", reel, sources: []), .space)
+    }
+
+    func testAMusicAppKeepsPlayPause() {
+        // Spotify plays: the double-tap pauses it, not the tab in front.
+        XCTAssertNil(key("Lofi beats - YouTube", "https://www.youtube.com/watch?v=1", sources: ["com.spotify.client"]))
+        XCTAssertNil(key("Facebook", reel, sources: [fx, "com.apple.Music"]))
+    }
+
+    func testFacebookPagesWithoutAPlayerUseTheSystemCommand() {
+        // Space would scroll the feed or a page that only mentions Facebook.
+        XCTAssertNil(key("Facebook", "https://www.facebook.com/"))
+        XCTAssertNil(key("Facebook fined - BBC News", "https://www.bbc.com/news/facebook-fined"))
+        XCTAssertNil(key("Facebook", nil))
+    }
+
+    func testFacebookFeedWithNothingPlayingSendsNothing() {
+        // The system command would start a video in another tab (owner's test).
+        XCTAssertEqual(key("Facebook", "https://www.facebook.com/", sources: []), .noTarget)
+        // Something else plays or nothing is known: the system command as before.
+        XCTAssertNil(key("Facebook", "https://www.facebook.com/", sources: ["com.spotify.client"]))
+        XCTAssertNil(key("Facebook", "https://www.facebook.com/", sources: nil))
     }
 
     func testPlayPauseElsewhereUsesTheSystemCommand() {
-        XCTAssertNil(YouTubeTarget.playPauseKey(windowTitle: "Spotify – Web Player", focusedRole: "AXWebArea"))
-        XCTAssertNil(YouTubeTarget.playPauseKey(windowTitle: "Song - YouTube Music", focusedRole: "AXWebArea"))
-        XCTAssertNil(YouTubeTarget.playPauseKey(windowTitle: nil, focusedRole: nil))
+        XCTAssertNil(key("Spotify – Web Player", "https://open.spotify.com/"))
+        XCTAssertNil(key("Song - YouTube Music", "https://music.youtube.com/watch?v=1"))
+        XCTAssertNil(key(nil, nil, role: nil))
     }
 
     func testPlayPauseKeyNeverTypesIntoAField() {
-        XCTAssertNil(YouTubeTarget.playPauseKey(windowTitle: "Lofi beats - YouTube", focusedRole: "AXTextArea"))
-        XCTAssertNil(YouTubeTarget.playPauseKey(windowTitle: "Facebook", focusedRole: "AXTextField"))
+        XCTAssertNil(key("Lofi beats - YouTube", "https://www.youtube.com/watch?v=1", role: "AXTextArea"))
+        XCTAssertNil(key("Facebook", reel, role: "AXTextField"))
     }
 
     func testYouTubeMusicIsRejected() {
