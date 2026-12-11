@@ -17,8 +17,8 @@ struct MenuBarView: View {
                 .frame(width: 288, height: 178)
                 .opacity(model.isEnabled ? 1 : 0.4)
 
-            if !model.gestureAvailable || !model.permissionGranted {
-                setupCard
+            if SetupCard.isNeeded(model) {
+                SetupCard(model: model)
             }
 
             features
@@ -53,86 +53,6 @@ struct MenuBarView: View {
                 onToggle(!model.isEnabled)
             }
         }
-    }
-
-    /// One card for both setup steps. It names the step that blocks and
-    /// gives the one button that fixes it.
-    private var setupCard: some View {
-        let trackpadReady = model.gestureAvailable
-        let detail: String
-        if !trackpadReady {
-            detail = model.lastError ?? "MacPad+ cannot read the trackpad."
-        } else if model.permissionRequested {
-            // After an update macOS keeps the switch on for the old build, and
-            // turning it off and on does not help.
-            detail = "Turn on MacPad+ under Privacy & Security > Accessibility. Already on? Remove it with − and add it again."
-        } else {
-            detail = "Corner actions, the media strip, the typing guard and the pointer freeze need Accessibility."
-        }
-
-        // Orange marks only the icon; the text stays primary and secondary so
-        // it keeps full contrast in both appearances.
-        return HStack(alignment: .top, spacing: 8) {
-            Image(systemName: trackpadReady ? "hand.raised.fill" : "exclamationmark.triangle.fill")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color(nsColor: .systemOrange))
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(trackpadReady ? "Finish setup" : "Trackpad unavailable")
-                    .font(.callout.weight(.semibold))
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                // No user step fixes the hardware, so the steps show only when
-                // the trackpad reads.
-                if trackpadReady {
-                    HStack(spacing: 10) {
-                        setupStep(1, "Trackpad", done: trackpadReady)
-                        setupStep(2, "Accessibility", done: model.permissionGranted)
-                    }
-                    .padding(.top, 2)
-                }
-
-                Group {
-                    if trackpadReady {
-                        Button("Open Accessibility Settings") {
-                            model.onRequestPermission?()
-                        }
-                    } else {
-                        Button("Try Again") {
-                            model.onRetryTrackpad?()
-                        }
-                    }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .padding(.top, 3)
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .fill(Theme.surface)
-        )
-    }
-
-    // Numbered, not empty circles, so the steps don't read as radio buttons.
-    private func setupStep(_ number: Int, _ name: String, done: Bool) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: done ? "checkmark.circle.fill" : "\(number).circle")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(done ? appleGreen : Color.secondary)
-            Text(name)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name), \(done ? "done" : "not done")")
     }
 
     private var features: some View {
@@ -216,5 +136,94 @@ private struct PanelMenuRow: View {
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
         .accessibilityLabel(title)
+    }
+}
+
+/// One card for both setup steps. It names the step that blocks and
+/// gives the one button that fixes it. The panel and Settings > Trackpad
+/// show it, so the step is in view wherever the user looks.
+struct SetupCard: View {
+    @ObservedObject var model: AppModel
+
+    static func isNeeded(_ model: AppModel) -> Bool {
+        !model.gestureAvailable || !model.permissionGranted
+    }
+
+    var body: some View {
+        let trackpadReady = model.gestureAvailable
+        let detail: String
+        if !trackpadReady {
+            detail = model.lastError ?? "MacPad+ cannot read the trackpad."
+        } else if model.permissionRequested {
+            // After an update macOS keeps the switch on for the old build, and
+            // turning it off and on does not help.
+            detail = "Turn on MacPad+ under Privacy & Security > Accessibility. Already on? Remove it with − and add it again."
+        } else {
+            detail = "Corner actions, the media strip, the typing guard and the pointer freeze need Accessibility."
+        }
+
+        // Orange marks only the icon; the text stays primary and secondary so
+        // it keeps full contrast in both appearances.
+        return HStack(alignment: .top, spacing: 8) {
+            Image(systemName: trackpadReady ? "hand.raised.fill" : "exclamationmark.triangle.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color(nsColor: .systemOrange))
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(trackpadReady ? "Finish setup" : "Trackpad unavailable")
+                    .font(.callout.weight(.semibold))
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                // No user step fixes the hardware, so the steps show only when
+                // the trackpad reads.
+                if trackpadReady {
+                    HStack(spacing: 10) {
+                        setupStep(1, "Trackpad", done: trackpadReady)
+                        setupStep(2, "Accessibility", done: model.permissionGranted)
+                    }
+                    .padding(.top, 2)
+                }
+
+                Group {
+                    if trackpadReady {
+                        Button("Open Accessibility Settings") {
+                            model.onRequestPermission?()
+                        }
+                    } else {
+                        Button("Try Again") {
+                            model.onRetryTrackpad?()
+                        }
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .padding(.top, 3)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                .fill(Theme.surface)
+        )
+    }
+
+    // Numbered, not empty circles, so the steps don't read as radio buttons.
+    private func setupStep(_ number: Int, _ name: String, done: Bool) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: done ? "checkmark.circle.fill" : "\(number).circle")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(done ? appleGreen : Color.secondary)
+            Text(name)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name), \(done ? "done" : "not done")")
     }
 }

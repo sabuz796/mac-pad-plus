@@ -14,6 +14,7 @@ All notable changes to MacPad+ are listed here.
 - Require a key: pick which key to hold, Fn or Option (the default), Fn, Option, Control, Command or Shift. It stays off by default.
 
 ### Changed
+- Settings > Trackpad shows the same setup card as the panel, above the map, while Accessibility is off or the trackpad cannot be read, with the button that fixes it.
 - New defaults for a fresh install: top-left corner Sleep Mac, top-right Screen saver, bottom-right Lock screen, bottom-left none (it was top-right Mute only), and edge width 9% (it was 5%). Active area stays Full. Saved settings keep their values.
 - Settings > Trackpad: click any edge on the map and its settings show right below it. While the pointer is on the map, it outlines the edge you picked; the outline goes when the pointer leaves. The separate Gestures list and Side edges section are gone. The Trackpad page is taller, so Behavior starts in view. A click on a side rail now selects it; only a drag on a handle changes the active area or edge width.
 - Onboarding shows the live trackpad map: your real levels on the welcome page, and on the corners page you click a corner to pick its action, with the same list as Settings. The two-dot demo and the grey-squares picture are gone.

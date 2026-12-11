@@ -183,6 +183,11 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var trackpad: some View {
+        // Gestures need this step, so it shows above the map like in the panel.
+        if SetupCard.isNeeded(model) {
+            Section { SetupCard(model: model) }
+        }
+
         // The map first, fully in view when the pane opens.
         Section {
             VStack(spacing: 8) {
