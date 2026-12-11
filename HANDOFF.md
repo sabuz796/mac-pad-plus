@@ -1,13 +1,14 @@
 # HANDOFF
 
 ## Date
-2026-12-11
+2026-12-12
 
 ## Branch
 `100x/live-trackpad`, pushed to origin on 2026-12-11 (a18af5e). Not merged into main, no PR. v0.1.0 was released earlier (2026-12-11, ad hoc, GitHub release marked latest with the zip and signed appcast.xml).
 
 ## State
-- MacPad+ 0.1.0 (build 1) is a working prototype. It builds and passes 79 unit tests.
+- MacPad+ 0.1.0 (build 1) is a working prototype. It builds and passes 113 unit tests.
+- 2026-12-12, local commits, not pushed: the 11 findings of a whole-repo audit are fixed (AX timeout for the whole process, engine reset while the required key is up, one CoreAudio channel rule `AudioChannels`, settings clamps, Sleep and Screen saver failure messages, `ContactTracker` in MacPadCore, lean cleanups). An Opus judge reviewed them; its findings are answered in `.100x/review/`. Not hand tested yet.
 - Unreleased (2026-12-11, on this branch, pushed, not released): smooth slides (256 steps, part-filled HUD segments), keyboard light by the CoreBrightness setter with keys as fallback, active area as any height dragged on the map (`AppSettings.activeHeight`, old `activeArea` read once), YouTube skip 10/15/30 s, media swipe only while something plays, Require a key with a chosen key. Second fix the same day: the keyboard pull has no pick-up and skips the Accessibility gate when the setter works. Third fix: level writes on their own queue (newest per level), engine sends every locked frame, map rails and zones to scale with an Edge width handle. Fourth pass: Settings map is the minimal Outline design with zones, dot handles and values shown on hover only (owner's pick; the ruler map was removed), levels polled 8 times a second only while a map is on screen (`AppDelegate.watchLevels`, reads measured about 1.2 ms). Fifth pass: every slide (sides and keyboard) moves from the current level; side slides start at touch-down in `EdgeZone.sideBand` (corner 0.08 plus a 0.04 gap at each end), and at the edge ends after a clear 0.05 move up or down (`EdgeZone.sideEnd`). The map draws its outlines only while the pointer is on it. The owner hand tested all of this on 2026-12-11: all works.
 - This branch builds UI direction B, "Live Trackpad": the panel shows a live map of the trackpad (`LiveTrackpadView`), one setup card replaces two warnings, the Trackpad page opens on the map, and onboarding uses the same live map (welcome and corners pages, where a corner click picks its action through the shared `CornerEditor`), the HUD can show beside the slid edge (`HUDPosition`, Bottom by default), and Settings has three panes: General, Trackpad (clickable map: a clicked edge is outlined and its settings show below the map, the left edge on open; corners open a popover with the action list), Feedback.
 - Security audit (quick, source-only) of 2026-12-11 is fixed: hardened runtime on every build, signed update feed, feed URL only from Info.plist, key-combo rule at send time, mic mute on every channel. Report outside the repo; nothing confirmed, 3 leads and 2 gaps, all addressed.
@@ -23,14 +24,9 @@
 - The 13 corner actions of 2026-12-04 fired from real double-taps. Show Desktop and Open app are not yet tested by hand.
 
 ## Next
-- The hardened build is installed and runs (2026-12-11). The owner confirmed by hand: no setup card (Accessibility kept), Sleep works. Not yet tested: a real Sparkle update.
-- Updates (Sparkle 2.10.1): the public key is in Info.plist (`SUPublicEDKey`). Not yet tested end to end: release 0.1.1 with `Scripts/release.sh`, then check that 0.1.0 finds and installs it. Expect Accessibility to drop (new ad-hoc identity); the setup card and the auto-install row tell users to remove and re-add MacPad+.
-1. Open a PR into main or release (ask first for each). Fresh-install defaults are now 9% edges and Sleep, Screen saver and Lock corners (a18af5e). The owner hand tested the live-map redesign and edge-end slides on 2026-12-11 (all works). The hand-test list, passed by 0387569 the same day:
-   - 10 slow and fast slides per side edge; lift mid-slide, add a second finger, slide off the pad. The pointer returns every time.
-   - HUD at Bottom, then Beside the edge (left, right, top; Swap sides on; an external display).
-   - Panel: change levels and mute with keys, then open it; numbers and "Muted" match. Setup card: revoke and grant Accessibility; the panel stays under the menu bar.
-   - Settings > Trackpad: click every map part. Each corner opens its popover, and a second click on the same corner opens it again. Pick an action, then pick Shortcut, Key combo and Open app and check their fields; double-tap Show Desktop twice; with a USB mic, mute it from a corner, quit, relaunch, unmute: the old level comes back; two corners with Shortcut show the shared note; Edge width and Active area change the feel.
-   - Onboarding Try it: no error line, each side check turns green and stays. MacPad+ off dims the map and stops gestures. Light, dark, Reduce Motion.
+0. Hand test the audit fixes (about 5 minutes): Require a key on, rest a finger on an edge with the key up, lift, then hold the key and double-tap a corner (must fire first time); volume slide and mute corner on the built-in speakers and one USB or Bluetooth output; mic mute corner; YouTube skip swipe in a busy browser (pointer comes back at once).
+- Not yet tested: a real Sparkle update. Release 0.1.1 with `Scripts/release.sh`, then check that 0.1.0 finds and installs it (public key in Info.plist, `SUPublicEDKey`). Expect Accessibility to drop (new ad-hoc identity); the setup card and the auto-install row tell users to remove and re-add MacPad+.
+1. Open a PR into main or release (ask first for each). The owner hand tested the live-map redesign, edge-end slides and the full hand-test list (slides, HUD, panel, Settings map, onboarding) on build 0387569, 2026-12-11: all works.
 2. Add screenshots or a short recording to the README. README.md is now the beginner guide; build, signing, release, test and architecture docs live in DEVELOPING.md.
 3. Developer ID signing, notarization, DMG release.
 4. Update check that opens GitHub Releases.
@@ -56,6 +52,8 @@
 - Ad-hoc builds lose Accessibility on every rebuild. A local self-signed certificate keeps the grant; README explains the setup.
 
 ## Decisions + why
+- `ContactTracker` (MacPadCore) turns each frame's contacts into began, moved and ended; `MultitouchSource` keeps only the framework calls, the filter and the lock. Reason: the input of every gesture now has an exhaustive test (every 4-frame sequence of 3 IDs). The order of several ended samples in one frame follows Set order, as before.
+- `AudioChannels` holds the one master-else-every-channel rule for output and mic; the master is tried first, and the channel count is read only when it fails. `HapticService` keeps its `.off` case: a Swift switch must cover every case.
 - Swap top and bottom (`AppSettings.swapTopBottom`, `EdgeZone.mediaEdge`) and centered Active areas for top and bottom (`topActiveWidth`, `bottomActiveWidth`, presets in `StripArea`). Owner, 2026-12-12: like the side edges. Presets only; map drag handles for them left out (about twice the map work).
 - Bottom double-tap sends K (YouTube) or Space (Facebook reel, Watch or video page) to the front browser tab (`YouTubeTarget.playPauseKey`), because the system play/pause goes to the tab the browser picks. Another app playing keeps the system command. Facebook is matched by the AX page address (`AXURL` of the web area, measured in Firefox), not the title. Feed with nothing playing: nothing is sent (owner test 2026-12-12).
 - A bottom swipe on Facebook shows "Can't skip here" when sound comes only from the front browser (`YouTubeTarget.cannotSkip`, CoreAudio process list, macOS 14.2+). Owner, 2026-12-11: no Facebook seeking (it needs a browser developer setting); just no false "Next". Firefox measured; Chrome and Safari sound processes inferred.
