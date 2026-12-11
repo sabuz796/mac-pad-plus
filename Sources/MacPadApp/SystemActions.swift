@@ -60,15 +60,15 @@ enum SystemActions {
         return true
     }
 
-    static func sleepMac() -> Bool {
+    static func sleepMac(onFailure: @escaping () -> Void) -> Bool {
         // The Apple menu path: loginwindow reaches real sleep even right after
         // a touch, where pmset only reaches dark wake. pmset stays as fallback
         // in case the Apple event is refused.
-        run("/bin/sh", ["-c", "/usr/bin/osascript -e 'tell application \"loginwindow\" to «event aevtslep»' || /usr/bin/pmset sleepnow"])
+        run("/bin/sh", ["-c", "/usr/bin/osascript -e 'tell application \"loginwindow\" to «event aevtslep»' || /usr/bin/pmset sleepnow"], onFailure: onFailure)
     }
 
-    static func screenSaver() -> Bool {
-        run("/usr/bin/open", ["-a", "/System/Library/CoreServices/ScreenSaverEngine.app"])
+    static func screenSaver(onFailure: @escaping () -> Void) -> Bool {
+        run("/usr/bin/open", ["-a", "/System/Library/CoreServices/ScreenSaverEngine.app"], onFailure: onFailure)
     }
 
     static func screenshot() -> Bool {

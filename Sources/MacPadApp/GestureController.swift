@@ -165,10 +165,10 @@ final class GestureController {
            !settings.requiredKey.isHeld(flags: flags.rawValue) {
             // Releasing the key mid-slide drops every later frame, the lift
             // too, so end the slide now instead of leaving the pointer frozen.
-            if gestureActive {
-                engine.reset()
-                finish(cancelled: true)
-            }
+            // The reset is unconditional: the engine can follow a touch that
+            // never set gestureActive, and would eat the next touch.
+            engine.reset()
+            if gestureActive { finish(cancelled: true) }
             return
         }
 
@@ -465,7 +465,12 @@ final class GestureController {
             }
         case .screenSaver:
             runCornerAction(symbol: action.symbolName, done: action.hudText, failed: "Could not start screen saver", settings: settings) {
-                SystemActions.screenSaver()
+                SystemActions.screenSaver {
+                    guard settings.hudEnabled else { return }
+                    DispatchQueue.main.async {
+                        self.hud.showMessage(symbol: action.symbolName, text: "Could not start screen saver", duration: settings.hudDuration)
+                    }
+                }
             }
         case .showDesktop:
             runCornerAction(symbol: action.symbolName, done: action.hudText, failed: "Could not show the desktop", settings: settings) {
@@ -536,11 +541,13 @@ final class GestureController {
     private func sleepWhenPadIsClear(giveUpAt deadline: Double, settings: AppSettings) {
         let now = CACurrentMediaTime()
         if now - lastTouchTime >= 1.5 {
-            if !SystemActions.sleepMac(), settings.hudEnabled {
-                DispatchQueue.main.async { [weak self] in
+            let showFailure = { [weak self] in
+                guard settings.hudEnabled else { return }
+                DispatchQueue.main.async {
                     self?.hud.showMessage(symbol: "moon.fill", text: "Could not sleep", duration: settings.hudDuration)
                 }
             }
+            if !SystemActions.sleepMac(onFailure: showFailure) { showFailure() }
             return
         }
         guard now < deadline else {
