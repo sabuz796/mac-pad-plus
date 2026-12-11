@@ -134,9 +134,9 @@ struct MenuBarView: View {
             featureRow(
                 name: "Typing guard",
                 help: "Edge slides are ignored for 0.8 seconds after a key press.",
-                // The guard sees key presses only with Accessibility. The
-                // card above already says why, so the row just reads Off.
-                status: model.permissionGranted ? "Always on" : "Off"
+                // The guard sees key presses only with Accessibility, and does
+                // nothing while MacPad+ is off. The card above says why.
+                status: model.isEnabled && model.permissionGranted ? "Always on" : "Off"
             )
         }
     }

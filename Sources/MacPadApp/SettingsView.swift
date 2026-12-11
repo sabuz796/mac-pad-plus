@@ -72,7 +72,7 @@ struct SettingsView: View {
 
     /// A gesture with its symbol. With isOn it has a switch; without, it is always on.
     @ViewBuilder
-    private func gestureRow(_ symbol: String, _ title: String, detail: String, isOn: Binding<Bool>? = nil) -> some View {
+    private func gestureRow(_ symbol: String, _ title: String, detail: String, isOn: Binding<Bool>? = nil, status: String = "Always on") -> some View {
         let label = HStack(spacing: 10) {
             Image(systemName: symbol)
                 .foregroundStyle(symbol == "sun.max.fill" ? Color(nsColor: .systemYellow) : Color.primary)
@@ -93,7 +93,7 @@ struct SettingsView: View {
                 .tint(appleGreen)
         } else {
             LabeledContent {
-                Text("Always on").foregroundStyle(.secondary)
+                Text(status).foregroundStyle(.secondary)
             } label: {
                 label
             }
@@ -198,9 +198,10 @@ struct SettingsView: View {
                 detail: model.keyboardAvailable
                     ? "Pull down from the top to brighten the light, push back up to dim it."
                     : "This Mac has no keyboard light.",
-                isOn: $store.settings.keyboardEdgeEnabled
+                // No switch that reads On for a light that is not there.
+                isOn: model.keyboardAvailable ? $store.settings.keyboardEdgeEnabled : nil,
+                status: "Not available"
             )
-            .disabled(!model.keyboardAvailable)
             gestureRow(
                 "playpause.fill",
                 "Bottom middle · Media",
@@ -238,7 +239,7 @@ struct SettingsView: View {
                 )
                     .frame(width: 380, height: 235)
 
-                Text("Click an edge or a corner to change it. Point at the map to drag the active area and the edge width.")
+                Text("Click a corner to pick its action. Point at the map to drag the active area and the edge width.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

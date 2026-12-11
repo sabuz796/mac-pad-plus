@@ -46,6 +46,7 @@ final class HUDView: NSView {
         labelView.isBordered = false
         labelView.isEditable = false
         labelView.isSelectable = false
+        labelView.lineBreakMode = .byTruncatingTail
         labelView.isHidden = true
         addSubview(labelView)
 
@@ -105,10 +106,11 @@ final class HUDView: NSView {
         let height: CGFloat = 12
         let y = (bounds.height - height) / 2
 
+        // A message has no value column, so it takes the width up to the inset.
         labelView.frame = NSRect(
             x: left,
             y: (bounds.height - 20) / 2,
-            width: available,
+            width: bounds.width - left - 22,
             height: 20
         )
 
@@ -170,6 +172,14 @@ final class HUDView: NSView {
         CATransaction.commit()
     }
 
+    /// The panel width a message needs to show in full.
+    func width(for message: String) -> CGFloat {
+        // The label's own cell, so its padding is counted too.
+        guard let cell = labelView.cell?.copy() as? NSCell else { return 420 }
+        cell.stringValue = message
+        return ceil(cell.cellSize.width) + 58 + 22 + 8
+    }
+
     func update(level: Float, symbol: String) {
         labelView.isHidden = true
         segmentsView.isHidden = false
@@ -181,7 +191,8 @@ final class HUDView: NSView {
 
         valueView.stringValue = "\(Int((level * 100).rounded()))%"
         valueView.textColor = filledColor
-        valueView.isHidden = symbol != "sun.max.fill" && symbol != "speaker.wave.2.fill"
+        // Every level slide shows its number, the keyboard light included.
+        valueView.isHidden = false
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -200,6 +211,7 @@ final class HUDView: NSView {
         valueView.isHidden = true
         iconView.image = NSImage(systemSymbolName: messageSymbol, accessibilityDescription: nil)
         iconView.contentTintColor = .white
+        needsLayout = true
     }
 
     func setOpaque(_ opaque: Bool) {
@@ -243,13 +255,18 @@ final class HUDPanel: NSPanel {
 
     /// `placement` is the screen side: `HUDPosition.placement(for:)` picks it.
     func show(level: Float, symbol: String, duration: TimeInterval, placement: MacPadCore.Edge) {
-        setVertical(placement == .left || placement == .right)
+        let vertical = placement == .left || placement == .right
+        setVertical(vertical)
+        resize(vertical ? NSSize(width: 72, height: 260) : NSSize(width: 260, height: 86))
         hudView.update(level: level, symbol: symbol)
         present(duration: duration, placement: placement)
     }
 
     func showMessage(symbol: String, text: String, duration: TimeInterval) {
         setVertical(false)
+        // As wide as the text, so "Could not open Mission Control" is not cut;
+        // a very long app name truncates at the end.
+        resize(NSSize(width: min(max(260, hudView.width(for: text)), 420), height: 86))
         hudView.update(messageSymbol: symbol, text: text)
         present(duration: duration, placement: .bottom)
     }
@@ -257,7 +274,11 @@ final class HUDPanel: NSPanel {
     private func setVertical(_ vertical: Bool) {
         guard hudView.vertical != vertical else { return }
         hudView.vertical = vertical
-        setContentSize(vertical ? NSSize(width: 72, height: 260) : NSSize(width: 260, height: 86))
+    }
+
+    private func resize(_ size: NSSize) {
+        guard frame.size != size else { return }
+        setContentSize(size)
     }
 
     private func present(duration: TimeInterval, placement: MacPadCore.Edge) {

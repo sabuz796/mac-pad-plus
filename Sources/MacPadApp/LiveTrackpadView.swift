@@ -165,19 +165,24 @@ struct LiveTrackpadView: View {
         let bandHeight = size.height * (band.upperBound - band.lowerBound)
         let bandMid = viewY((band.lowerBound + band.upperBound) / 2, size)
         let corner = size.width * 0.08
-        let line = Color.accentColor.opacity(0.55)
+        // A strip that reaches into a side band stops at it: there the
+        // engine starts the side slide.
+        let bottomInset = widthShare > band.lowerBound ? max(corner, side) : corner
+        let topInset = 1 - widthShare < band.upperBound ? max(corner, side) : corner
+        let line = Color.accentColor
         let outline = { (width: CGFloat, height: CGFloat) in
-            RoundedRectangle(cornerRadius: min(width, height) / 2, style: .continuous)
+            // The radius of the inset shape: a larger one draws stray ticks.
+            Capsule(style: .continuous)
                 .strokeBorder(line, lineWidth: 1)
                 .frame(width: max(width - 4, 0), height: max(height - 4, 0))
         }
         return ZStack {
             outline(side, bandHeight).position(x: side / 2, y: bandMid)
             outline(side, bandHeight).position(x: size.width - side / 2, y: bandMid)
-            outline(size.width - 2 * corner, strip).position(x: size.width / 2, y: strip / 2)
-                .opacity(0.6)
-            outline(size.width - 2 * corner, strip).position(x: size.width / 2, y: size.height - strip / 2)
-                .opacity(0.6)
+            outline(size.width - 2 * topInset, strip).position(x: size.width / 2, y: strip / 2)
+                .opacity(0.75)
+            outline(size.width - 2 * bottomInset, strip).position(x: size.width / 2, y: size.height - strip / 2)
+                .opacity(0.75)
         }
         .opacity(reveal ? 1 : 0)
         .animation(reduceMotion || dragging || draggingWidth ? nil : Motion.glide, value: widthShare)
@@ -330,6 +335,8 @@ struct LiveTrackpadView: View {
             .overlay(ring(on: isSelected(.corner(corner)), radius: 13))
             .frame(width: 26, height: 26)
         }
+        // The glyph alone does not say which action it is.
+        .help("Double-tap: \(action?.displayName ?? "no action")")
         .popover(
             isPresented: Binding(
                 get: { openCorner == corner },

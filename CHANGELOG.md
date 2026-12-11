@@ -21,6 +21,11 @@ All notable changes to MacPad+ are listed here.
 - A bottom swipe works only while something plays. Otherwise the HUD says "No media playing". Double-tap to play or pause still works anytime.
 
 ### Fixed
+- HUD messages such as "Could not open Mission Control" or "Enable Accessibility" no longer cut off mid-word: the HUD grows with its text, and only a very long app name ends in "…".
+- The keyboard light HUD shows its percent, like brightness and volume.
+- The Settings map caption no longer says a click on an edge changes it. Corner buttons show their action when you point at them again.
+- On a Mac with no keyboard light, its row says "Not available" in place of a dimmed switch. The panel's Typing guard row reads Off while MacPad+ is off.
+- The map's hover outlines are easier to see, and the top and bottom strips no longer cross the side zones at wide edge widths.
 - The keyboard light slide uses the backlight setter, so it moves at once and smoothly. It falls back to the illumination keys when macOS has turned the light off.
 - The keyboard light no longer jumps to almost off on the first pull. Pull down from the top to brighten it and push back up to dim it. It no longer needs Accessibility unless macOS has turned the light off.
 - Slides no longer lag or stick. A volume change takes about 15 ms, longer than a trackpad frame, so changes now run apart from the touch reading and only the newest one is written.
