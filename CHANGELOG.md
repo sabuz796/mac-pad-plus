@@ -8,7 +8,7 @@ All notable changes to MacPad+ are listed here.
 - Drag the blue handle on a side rail of the Trackpad map to set the active area to any height. It snaps to the Full, 3/4, 1/2 and 1/4 presets. The map in the panel, in onboarding and in Settings shows the part that does nothing as a dashed outline.
 - Video skip: pick how far a bottom swipe jumps in a YouTube video: 10 s (the default), 15 s or 30 s.
 - The Side edges settings (Active area, Swap sides) stay below the map whatever part of it you click.
-- Brightness and volume follow your finger's spot: the bottom of the active area is 0% and the top is 100%, so one spot always means one level. Precise sliding still moves from the current level in small steps.
+- Brightness, volume and the keyboard light move from their current level. At 50%, a slide up goes above 50% and a slide down goes below it, at the same speed wherever your finger lands on the edge.
 - The Settings map stays clean: at rest it shows only the rails and the numbers. Point at it and thin outlines show each edge zone to scale, with dot handles and their values to drag the active area and the edge width.
 - The maps are live: while the panel, Settings or onboarding is open, the rails and numbers follow brightness and volume changes from keys and Control Center.
 - Require a key: pick which key to hold, Fn or Option (the default), Fn, Option, Control, Command or Shift. It stays off by default.
@@ -21,7 +21,7 @@ All notable changes to MacPad+ are listed here.
 
 ### Fixed
 - The keyboard light slide uses the backlight setter, so it moves at once and smoothly. It falls back to the illumination keys when macOS has turned the light off.
-- The keyboard light follows your finger from the first pull. Before, nothing happened until your finger passed the current level. It no longer needs Accessibility unless macOS has turned the light off.
+- The keyboard light no longer jumps to almost off on the first pull. Pull down from the top to brighten it and push back up to dim it. It no longer needs Accessibility unless macOS has turned the light off.
 - Slides no longer lag or stick. A volume change takes about 15 ms, longer than a trackpad frame, so changes now run apart from the touch reading and only the newest one is written.
 - The side rails on the map are drawn to scale: they cover the active area, so a spot on the trackpad is the same spot on the rail.
 

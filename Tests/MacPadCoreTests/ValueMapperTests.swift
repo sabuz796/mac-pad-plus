@@ -24,26 +24,60 @@ final class ValueMapperTests: XCTestCase {
         XCTAssertEqual(mapper.quantized(0.55, steps: 16), 0.5625, accuracy: 0.001)
     }
 
-    func testFullPullFromTopEdgeReachesFullBacklight() {
-        let engine = GestureEngine()
-        let zone = EdgeZone()
+    // The keyboard light moves from where it is: the first pull keeps 50%.
+    func testKeyboardPullStartsFromTheCurrentLevel() {
         let mapper = ValueMapper()
-        // The slide starts at the inner border of the top edge, the shortest reachable pull.
-        let began = TouchFrame(samples: [TouchSample(id: 1, phase: .began, x: 0.5, y: 1 - zone.width, timestamp: 1)], timestamp: 1)
-        XCTAssertEqual(engine.process(frame: began, fine: false, edges: zone), [.began(.top)])
-        let pulled = TouchFrame(samples: [TouchSample(id: 1, phase: .moved, x: 0.5, y: 0, timestamp: 1.2)], timestamp: 1.2)
-        guard case let .moved(_, delta, _)? = engine.process(frame: pulled, fine: false, edges: zone).first else {
-            return XCTFail("Expected a moved event")
-        }
-
-        let level = mapper.keyboardLevel(delta: delta, edgeWidth: zone.width, warmupDistance: engine.warmupDistance)
-        XCTAssertEqual(level, 1, accuracy: 0.001)
-        XCTAssertEqual(Int((mapper.quantized(level, steps: 16) * 16).rounded()), 16)
+        XCTAssertEqual(mapper.keyboardLevel(start: 0.5, rise: 0, room: 0.05), 0.5)
+        XCTAssertEqual(mapper.keyboardLevel(start: 0.5, rise: -0.01, room: 0.05), 0.514, accuracy: 0.001)
     }
 
-    func testZeroPullIsZeroBacklight() {
+    // Down is brighter at the side edges' rate, so the same move does the same everywhere.
+    func testKeyboardPullDownMatchesTheSideRate() {
         let mapper = ValueMapper()
-        XCTAssertEqual(mapper.keyboardLevel(delta: 0, edgeWidth: 0.05, warmupDistance: 0.05), 0)
+        let side = mapper.value(start: 0.5, delta: 0.1, fine: false) - 0.5
+        XCTAssertEqual(mapper.keyboardLevel(start: 0.5, rise: -0.1, room: 0.05) - 0.5, side, accuracy: 0.001)
+        XCTAssertEqual(mapper.keyboardLevel(start: 0.9, rise: -0.5, room: 0.05), 1)
+    }
+
+    // Up is dimmer. The top edge leaves little room above the finger, so the
+    // rim of the pad is always 0%.
+    func testKeyboardPushUpReachesOffAtTheRim() {
+        let mapper = ValueMapper()
+        XCTAssertEqual(mapper.keyboardLevel(start: 0.5, rise: 0.05, room: 0.05), 0, accuracy: 0.001)
+        XCTAssertEqual(mapper.keyboardLevel(start: 0.5, rise: 0.025, room: 0.05), 0.25, accuracy: 0.001)
+        XCTAssertEqual(mapper.keyboardLevel(start: 0.5, rise: 0.2, room: 0.05), 0)
+    }
+
+    // Where the finger lands on a side edge no longer sets the level: a slide
+    // low on the edge and one high on it both start at 50% and move alike.
+    func testSideSlideMovesFromCurrentLevelWhereverItLands() {
+        let mapper = ValueMapper()
+        var results: [[Float]] = []
+        for landing: Float in [0.25, 0.75] {
+            let engine = GestureEngine()
+            let zone = EdgeZone()
+            var levels: [Float] = []
+            func frame(_ phase: TouchSample.Phase, _ y: Float, _ t: Double) -> TouchFrame {
+                TouchFrame(samples: [TouchSample(id: 1, phase: phase, x: 0.02, y: y, timestamp: t)], timestamp: t)
+            }
+            _ = engine.process(frame: frame(.began, landing, 0), fine: false, edges: zone)
+            // Up at a steady pace, then back down to the landing spot. Steps
+            // of 1/64 are exact, so both landings lock on the same frame.
+            for step in 1...30 {
+                let y = landing + Float(step <= 15 ? step : 30 - step) / 64
+                for case let .moved(_, delta, _) in engine.process(frame: frame(.moved, y, Double(step) * 0.016), fine: false, edges: zone) {
+                    levels.append(mapper.value(start: 0.5, delta: delta, fine: false))
+                }
+            }
+            // No jump when the slide locks, and back at 50% where it began.
+            XCTAssertEqual(levels.first ?? -1, 0.5, accuracy: 0.02)
+            XCTAssertEqual(levels.last ?? -1, 0.5, accuracy: 0.001)
+            results.append(levels)
+        }
+        XCTAssertEqual(results[0].count, results[1].count)
+        for (low, high) in zip(results[0], results[1]) {
+            XCTAssertEqual(low, high, accuracy: 0.001)
+        }
     }
 
     func testSegment() {
@@ -51,27 +85,5 @@ final class ValueMapperTests: XCTestCase {
         XCTAssertEqual(mapper.segment(0.52), 8)
         XCTAssertEqual(mapper.segment(-0.2), 0)
         XCTAssertEqual(mapper.segment(1.2), 16)
-    }
-}
-
-final class FingerPositionTests: XCTestCase {
-    private let mapper = ValueMapper()
-
-    func testFullEdgeBottomToTopIsZeroToFull() {
-        XCTAssertEqual(mapper.position(y: ValueMapper.edgeMargin, activeHeight: 1), 0, accuracy: 0.001)
-        XCTAssertEqual(mapper.position(y: 0.5, activeHeight: 1), 0.5, accuracy: 0.001)
-        XCTAssertEqual(mapper.position(y: 1 - ValueMapper.edgeMargin, activeHeight: 1), 1, accuracy: 0.001)
-    }
-
-    func testSmallAreaIsTheWholeRange() {
-        // Lower 1/2: the top of the area is full, past it stays full.
-        XCTAssertEqual(mapper.position(y: 0.5 - ValueMapper.edgeMargin, activeHeight: 0.5), 1, accuracy: 0.001)
-        XCTAssertEqual(mapper.position(y: 0.9, activeHeight: 0.5), 1)
-        XCTAssertEqual(mapper.position(y: 0.0, activeHeight: 0.5), 0)
-        XCTAssertEqual(mapper.position(y: 0.25, activeHeight: 0.5), 0.5, accuracy: 0.001)
-    }
-
-    func testSameSpotGivesSameLevelEveryTime() {
-        XCTAssertEqual(mapper.position(y: 0.4, activeHeight: 0.75), mapper.position(y: 0.4, activeHeight: 0.75))
     }
 }

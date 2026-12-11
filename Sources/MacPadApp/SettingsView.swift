@@ -196,7 +196,7 @@ struct SettingsView: View {
                 "keyboard",
                 "Top middle · Keyboard light",
                 detail: model.keyboardAvailable
-                    ? "Pull down from the top. The light follows your finger: the lower, the brighter."
+                    ? "Pull down from the top to brighten the light, push back up to dim it."
                     : "This Mac has no keyboard light.",
                 isOn: $store.settings.keyboardEdgeEnabled
             )

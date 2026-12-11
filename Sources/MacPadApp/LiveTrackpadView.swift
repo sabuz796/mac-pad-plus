@@ -113,8 +113,7 @@ struct LiveTrackpadView: View {
     // MARK: Parts
 
     /// The rail is drawn to scale: it covers the active part of the edge,
-    /// so the spot of a finger on the trackpad is the spot on the rail. In
-    /// Finger position mode the fill top is where the finger maps.
+    /// so the spot of a finger on the trackpad is the spot on the rail.
     private func sideRail(_ edge: MacPadCore.Edge, size: CGSize) -> some View {
         let isBrightness = (edge == .left) != settings.swapSides
         let value = isBrightness ? model.brightness : (model.volumeMuted ? 0 : model.volume)

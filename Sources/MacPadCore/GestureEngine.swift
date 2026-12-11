@@ -225,8 +225,8 @@ public final class GestureEngine {
 
             if tracked.axisLocked == true {
                 // The delta holds at 0 inside the dead zone around the start.
-                // Every locked frame is still sent: a finger-position slide
-                // must follow the finger back through that zone.
+                // Every locked frame is still sent: a keyboard slide reads
+                // the finger's spot and must follow it through that zone.
                 let d: Float
                 if dy > warmupDistance {
                     d = dy - warmupDistance

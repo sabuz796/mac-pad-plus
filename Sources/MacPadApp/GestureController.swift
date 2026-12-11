@@ -52,8 +52,8 @@ final class GestureController {
     private var lastSystemValue: Float = -1
     private var lastSegment: Int = -1
     private var keyboardStep: Int = -1
-    // The level a finger-position slide shows, eased toward the finger.
-    private var glide: Float = 0
+    // Where a keyboard slide locked, the zero of its rise.
+    private var keyboardAnchorY: Float?
     private var keyboardTrusted = false
     private var cursorFrozen = false
     private var gestureActive = false
@@ -219,7 +219,7 @@ final class GestureController {
                 scheduleWatchdog()
                 let target = target(for: edge, settings: settings)
                 startValue = currentValue(for: target)
-                glide = startValue
+                keyboardAnchorY = nil
                 if target == .keyboard {
                     keyboardStep = Int((startValue * Float(keyboardSteps)).rounded())
                     // Shows the light's level as soon as the finger lands.
@@ -238,24 +238,14 @@ final class GestureController {
             let target = target(for: edge, settings: settings)
             let isFine = fine || settings.preciseSliding
             if target == .keyboard {
-                moveKeyboard(delta: delta, settings: settings)
+                moveKeyboard(settings: settings)
                 return
             }
             // Trackpad y grows upward. A positive delta increases the level.
             let value: Float
-            // The finger's spot is the level. Precise sliding moves from the
-            // current level in small steps instead.
-            if !isFine, let y = engine.slideY {
-                // Half the gap per frame: the first frame after the warm-up
-                // glides to the finger's spot instead of jumping, then the
-                // level stays within a frame or two of the finger.
-                let target = mapper.position(y: y, activeHeight: settings.activeHeight)
-                glide += (target - glide) * 0.5
-                if abs(target - glide) < 0.004 { glide = target }
-                value = glide
-            } else {
-                value = mapper.value(start: startValue, delta: delta, fine: isFine)
-            }
+            // From the level at the start, at one rate up and down, so where
+            // the finger lands never changes the level.
+            value = mapper.value(start: startValue, delta: delta, fine: isFine)
             let systemValue = mapper.quantized(value, steps: smoothSteps)
 
             if abs(systemValue - lastSystemValue) > 0.0001 {
@@ -637,13 +627,17 @@ final class GestureController {
         }
     }
 
-    private func moveKeyboard(delta: Float, settings: AppSettings) {
-        // Absolute: how far the finger has pulled from the top edge sets the
-        // level. The starting point is the edge, so the pull is the position.
+    private func moveKeyboard(settings: AppSettings) {
+        // From the level at the start, like the side edges. The engine's
+        // delta cannot go above the landing spot, and the top edge leaves
+        // little room there, so the rise is measured from where it locked.
+        guard let y = engine.slideY else { return }
+        let anchor = keyboardAnchorY ?? y
+        keyboardAnchorY = anchor
         let value = mapper.keyboardLevel(
-            delta: delta,
-            edgeWidth: settings.edgeWidth,
-            warmupDistance: engine.warmupDistance
+            start: startValue,
+            rise: y - anchor,
+            room: 1 - ValueMapper.edgeMargin - anchor
         )
         let step = Int((mapper.quantized(value, steps: keyboardSteps) * Float(keyboardSteps)).rounded())
         // No pick-up: the light follows the finger from the first pull, so

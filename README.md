@@ -27,7 +27,7 @@ MacPad+ is a small, free app. It lives in the menu bar, the strip at the top of 
 
 The rest of the trackpad works exactly as before. Only a one-finger slide that starts right at the edge counts.
 
-On the side edges, the spot of your finger sets the level: the bottom of the edge is 0%, the top is 100%.
+Every slide moves the level from where it is. At 50%, a slide up goes above 50% and a slide down goes below it, wherever your finger lands. To go further, lift your finger and slide again.
 
 While you slide, you feel a small tick, and a level bar shows on the screen.
 
