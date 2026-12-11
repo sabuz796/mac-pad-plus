@@ -335,6 +335,11 @@ final class GestureController {
     private func swipeMedia(forward: Bool, settings: AppSettings) {
         let seconds = settings.skipSeconds
         let skipped = browserSkip.skip(forward: forward, seconds: seconds)
+        if !skipped, browserSkip.cannotSkip(soundSources: nowPlaying.soundSources()) {
+            // Shown with the HUD off too, like "No media playing".
+            showNotSetUp("Can't skip here", settings)
+            return
+        }
         if settings.hudEnabled {
             let symbol: String
             let text: String

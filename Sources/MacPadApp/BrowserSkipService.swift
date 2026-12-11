@@ -41,6 +41,24 @@ final class BrowserSkipService {
         return true
     }
 
+    /// True when the front browser shows Facebook and only it makes sound:
+    /// the system skip would do nothing there.
+    func cannotSkip(soundSources: [String]?) -> Bool {
+        guard AXIsProcessTrusted(),
+              let app = NSWorkspace.shared.frontmostApplication,
+              let bundleID = app.bundleIdentifier,
+              browsers.contains(bundleID) else {
+            return false
+        }
+        let element = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(element, 0.2)
+        return YouTubeTarget.cannotSkip(
+            windowTitle: focusedWindowTitle(element),
+            browser: bundleID,
+            soundSources: soundSources
+        )
+    }
+
     private func focusedWindowTitle(_ app: AXUIElement) -> String? {
         guard let window = attribute(app, kAXFocusedWindowAttribute) else { return nil }
         return attribute(window as! AXUIElement, kAXTitleAttribute) as? String

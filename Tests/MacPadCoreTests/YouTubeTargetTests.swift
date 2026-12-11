@@ -14,6 +14,25 @@ final class YouTubeTargetTests: XCTestCase {
         XCTAssertFalse(YouTubeTarget.accepts(windowTitle: "", focusedRole: nil))
     }
 
+    func testFacebookWithOnlyTheBrowserPlayingCannotSkip() {
+        let title = "Reels | Facebook — Mozilla Firefox"
+        XCTAssertTrue(YouTubeTarget.cannotSkip(windowTitle: title, browser: "org.mozilla.firefox", soundSources: ["org.mozilla.firefox"]))
+        XCTAssertTrue(YouTubeTarget.cannotSkip(windowTitle: "(3) Facebook", browser: "com.google.Chrome", soundSources: ["com.google.Chrome.helper"]))
+        XCTAssertTrue(YouTubeTarget.cannotSkip(windowTitle: "Facebook", browser: "com.apple.Safari", soundSources: ["com.apple.WebKit.GPU"]))
+    }
+
+    func testAMusicAppBehindFacebookStillGetsNext() {
+        XCTAssertFalse(YouTubeTarget.cannotSkip(windowTitle: "Facebook", browser: "org.mozilla.firefox", soundSources: ["org.mozilla.firefox", "com.spotify.client"]))
+    }
+
+    func testOtherPagesOrUnknownSoundKeepNext() {
+        XCTAssertFalse(YouTubeTarget.cannotSkip(windowTitle: "Spotify – Web Player", browser: "org.mozilla.firefox", soundSources: ["org.mozilla.firefox"]))
+        XCTAssertFalse(YouTubeTarget.cannotSkip(windowTitle: nil, browser: "org.mozilla.firefox", soundSources: ["org.mozilla.firefox"]))
+        // Before macOS 14.2 the sound sources are unknown, and an empty list means none was found.
+        XCTAssertFalse(YouTubeTarget.cannotSkip(windowTitle: "Facebook", browser: "org.mozilla.firefox", soundSources: nil))
+        XCTAssertFalse(YouTubeTarget.cannotSkip(windowTitle: "Facebook", browser: "org.mozilla.firefox", soundSources: []))
+    }
+
     func testYouTubeMusicIsRejected() {
         // YouTube Music has no J/L seek keys, so the letter would do nothing useful.
         XCTAssertFalse(YouTubeTarget.accepts(windowTitle: "Song - YouTube Music", focusedRole: "AXWebArea"))

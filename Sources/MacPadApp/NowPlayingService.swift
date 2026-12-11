@@ -40,6 +40,34 @@ final class NowPlayingService {
         }
     }
 
+    /// Bundle IDs of the processes sending sound now, or nil before macOS
+    /// 14.2, which cannot list them.
+    func soundSources() -> [String]? {
+        guard #available(macOS 14.2, *) else { return nil }
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyProcessObjectList,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr else { return nil }
+        var processes = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(system, &address, 0, nil, &size, &processes) == noErr else { return nil }
+        return processes.compactMap { process in
+            var running: UInt32 = 0
+            var runningSize = UInt32(MemoryLayout<UInt32>.size)
+            address.mSelector = kAudioProcessPropertyIsRunningOutput
+            guard AudioObjectGetPropertyData(process, &address, 0, nil, &runningSize, &running) == noErr,
+                  running != 0 else { return nil }
+            var bundle: Unmanaged<CFString>?
+            var bundleSize = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+            address.mSelector = kAudioProcessPropertyBundleID
+            guard AudioObjectGetPropertyData(process, &address, 0, nil, &bundleSize, &bundle) == noErr else { return nil }
+            return bundle?.takeRetainedValue() as String?
+        }
+    }
+
     private func outputIsRunning() -> Bool {
         var address = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyDefaultOutputDevice,

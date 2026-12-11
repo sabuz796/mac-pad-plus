@@ -23,6 +23,7 @@ All notable changes to MacPad+ are listed here.
 - A bottom swipe works only while something plays. Otherwise the HUD says "No media playing". Double-tap to play or pause still works anytime.
 
 ### Fixed
+- A bottom swipe on a Facebook video or reel no longer shows "Next" or "Previous" when nothing changes. Facebook ignores the skip, so the swipe now shows "Can't skip here". A music app playing behind the browser still gets Next and Previous. Needs macOS 14.2 or later; older macOS works as before.
 - On the Settings map, both side rails now act the same: a click selects the edge, and a drag on a handle changes the active area or edge width. Before, the last-drawn handle caught clicks over the whole map, so one rail only selected and the other only dragged.
 - After an update, the setup card and the auto-install setting say to remove MacPad+ from Accessibility and add it again. Turning the switch off and on is not enough.
 - The Settings map comes first on the Trackpad page, fully in view. On hover it shows one line, "Area Full · Width 5%", that no longer runs into the readouts or corner buttons.
