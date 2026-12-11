@@ -15,18 +15,28 @@ final class BrowserSkipService {
     private let kKey: CGKeyCode = 0x28
     private let spaceKey: CGKeyCode = 0x31
 
-    /// Returns false when the front app is not a browser showing YouTube or
-    /// Accessibility is off, so the caller can change track instead.
-    func skip(forward: Bool, seconds: Int) -> Bool {
+    init() {
+        // The system-wide element sets the timeout for every AX call in the
+        // process; a per-element timeout skips the child elements we query.
+        // A busy browser must not stall the main thread for long.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.2)
+    }
+
+    private func frontBrowser() -> (app: AXUIElement, bundleID: String, pid: pid_t)? {
         guard AXIsProcessTrusted(),
               let app = NSWorkspace.shared.frontmostApplication,
               let bundleID = app.bundleIdentifier,
               browsers.contains(bundleID) else {
-            return false
+            return nil
         }
-        let element = AXUIElementCreateApplication(app.processIdentifier)
-        // A busy browser must not stall the main thread for long.
-        AXUIElementSetMessagingTimeout(element, 0.2)
+        return (AXUIElementCreateApplication(app.processIdentifier), bundleID, app.processIdentifier)
+    }
+
+    /// Returns false when the front app is not a browser showing YouTube or
+    /// Accessibility is off, so the caller can change track instead.
+    func skip(forward: Bool, seconds: Int) -> Bool {
+        guard let front = frontBrowser() else { return false }
+        let element = front.app
         guard YouTubeTarget.accepts(
             windowTitle: focusedWindowTitle(element),
             focusedRole: focusedRole(element)
@@ -35,10 +45,10 @@ final class BrowserSkipService {
         }
         let presses = YouTubeTarget.seekPresses(seconds: seconds)
         for _ in 0..<presses.tens {
-            post(key: forward ? forwardKey : backKey, to: app.processIdentifier)
+            post(key: forward ? forwardKey : backKey, to: front.pid)
         }
         for _ in 0..<presses.fives {
-            post(key: forward ? rightArrow : leftArrow, to: app.processIdentifier)
+            post(key: forward ? rightArrow : leftArrow, to: front.pid)
         }
         return true
     }
@@ -47,26 +57,20 @@ final class BrowserSkipService {
     /// a Facebook video and no other app makes sound. Nil: the caller sends
     /// the system command. `.noTarget`: nothing was sent and nothing should be.
     func playPause(soundSources: [String]?) -> YouTubeTarget.PlayPauseKey? {
-        guard AXIsProcessTrusted(),
-              let app = NSWorkspace.shared.frontmostApplication,
-              let bundleID = app.bundleIdentifier,
-              browsers.contains(bundleID) else {
-            return nil
-        }
-        let element = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(element, 0.2)
+        guard let front = frontBrowser() else { return nil }
+        let element = front.app
         guard let key = YouTubeTarget.playPauseKey(
             windowTitle: focusedWindowTitle(element),
             url: focusedURL(element),
             focusedRole: focusedRole(element),
-            browser: bundleID,
+            browser: front.bundleID,
             soundSources: soundSources
         ) else {
             return nil
         }
         switch key {
-        case .k: post(key: kKey, to: app.processIdentifier)
-        case .space: post(key: spaceKey, to: app.processIdentifier)
+        case .k: post(key: kKey, to: front.pid)
+        case .space: post(key: spaceKey, to: front.pid)
         case .noTarget: break
         }
         return key
@@ -75,17 +79,10 @@ final class BrowserSkipService {
     /// True when the front browser shows Facebook and only it makes sound:
     /// the system skip would do nothing there.
     func cannotSkip(soundSources: [String]?) -> Bool {
-        guard AXIsProcessTrusted(),
-              let app = NSWorkspace.shared.frontmostApplication,
-              let bundleID = app.bundleIdentifier,
-              browsers.contains(bundleID) else {
-            return false
-        }
-        let element = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(element, 0.2)
+        guard let front = frontBrowser() else { return false }
         return YouTubeTarget.cannotSkip(
-            url: focusedURL(element),
-            browser: bundleID,
+            url: focusedURL(front.app),
+            browser: front.bundleID,
             soundSources: soundSources
         )
     }
@@ -104,7 +101,6 @@ final class BrowserSkipService {
         // A page is rarely more than a few dozen levels deep; the cap keeps a
         // broken tree from stalling the swipe.
         for _ in 0..<40 {
-            AXUIElementSetMessagingTimeout(element, 0.2)
             if attribute(element, kAXRoleAttribute) as? String == "AXWebArea" {
                 let url = attribute(element, kAXURLAttribute)
                 return (url as? URL)?.absoluteString ?? (url as? String)
