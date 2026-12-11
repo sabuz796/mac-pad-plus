@@ -6,7 +6,8 @@ All notable changes to MacPad+ are listed here.
 
 ### Added
 - Drag the blue handle on a side rail of the Trackpad map to set the active area to any height. It snaps to the Full, 3/4, 1/2 and 1/4 presets. The map in the panel, in onboarding and in Settings shows the part that does nothing as a dashed outline.
-- Pick how far a bottom swipe skips on YouTube: 10 s (the default), 15 s or 30 s.
+- Video skip: pick how far a bottom swipe jumps in a YouTube video: 10 s (the default), 15 s or 30 s.
+- The Side edges settings (Slide style, Active area, Swap sides) stay below the map whatever part of it you click.
 - Slide style for brightness and volume. **Finger position** (the default): the bottom of the active area is 0% and the top is 100%, so one spot always means one level. **From current level**: the level moves from where it is, as before.
 - Edge width on the map: Settings shows each edge zone to scale, and you can drag the inner border of a side zone to make the edges wider or narrower.
 - Require a key: pick which key to hold, Fn or Option (the default), Fn, Option, Control, Command or Shift. It stays off by default.

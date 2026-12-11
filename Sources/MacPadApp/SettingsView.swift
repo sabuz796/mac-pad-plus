@@ -206,13 +206,20 @@ struct SettingsView: View {
                 isOn: $store.settings.mediaStripEnabled
             )
             if store.settings.mediaStripEnabled {
-                LabeledContent("YouTube skip") {
+                LabeledContent {
                     SegmentPicker(
-                        title: "YouTube skip",
+                        title: "Video skip",
                         options: AppSettings.skipChoices,
                         selection: $store.settings.skipSeconds,
                         label: { "\($0) s" }
                     )
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Video skip")
+                        Text("How far a swipe jumps in a YouTube video.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -237,13 +244,9 @@ struct SettingsView: View {
             .padding(.vertical, 4)
         }
 
-        switch selection {
-        case .edge(.top), .edge(.bottom), .corner:
-            // Top and bottom switches are in the Gestures list above; corners open a popover.
-            EmptyView()
-        default:
-            sideEdgeInspector
-        }
+        // Always shown: hidden after a click on the top bar, bottom bar or a
+        // corner, Active area and Slide style were hard to find.
+        sideEdgeInspector
 
         // These apply to every edge and corner, so every selection shows them.
         behavior
