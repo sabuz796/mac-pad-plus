@@ -226,12 +226,13 @@ final class NewSettingsTests: XCTestCase {
         func decode(_ json: String) throws -> AppSettings {
             try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
         }
+        // Literals, not the range constants, so a wrong range fails too.
         let high = try decode(#"{"edgeWidth": 0.6, "hudDuration": 99}"#)
-        XCTAssertEqual(high.edgeWidth, AppSettings.edgeWidthRange.upperBound)
-        XCTAssertEqual(high.hudDuration, AppSettings.hudDurationRange.upperBound)
+        XCTAssertEqual(high.edgeWidth, 0.15)
+        XCTAssertEqual(high.hudDuration, 2.0)
         let low = try decode(#"{"edgeWidth": 0, "hudDuration": -1}"#)
-        XCTAssertEqual(low.edgeWidth, AppSettings.edgeWidthRange.lowerBound)
-        XCTAssertEqual(low.hudDuration, AppSettings.hudDurationRange.lowerBound)
+        XCTAssertEqual(low.edgeWidth, 0.03)
+        XCTAssertEqual(low.hudDuration, 0.4)
     }
 
     func testStripAreaPresets() {
