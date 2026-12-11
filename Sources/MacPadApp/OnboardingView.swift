@@ -78,14 +78,20 @@ struct OnboardingView: View {
 
                 Spacer()
 
-                OnboardingPrimaryButton(
-                    title: page == 4 ? "Finish" : "Continue",
-                    isDefault: true
-                ) {
-                    if page == 4 {
-                        onFinish()
-                    } else {
-                        page += 1
+                if page == 1 && !permission.granted {
+                    // The page's own button is the one to press; Continue only moves on.
+                    Button("Continue") { page += 1 }
+                        .controlSize(.large)
+                } else {
+                    OnboardingPrimaryButton(
+                        title: page == 4 ? "Finish" : "Continue",
+                        isDefault: true
+                    ) {
+                        if page == 4 {
+                            onFinish()
+                        } else {
+                            page += 1
+                        }
                     }
                 }
             }
@@ -105,9 +111,9 @@ struct OnboardingView: View {
                 .font(.system(size: 28, weight: .semibold, design: .rounded))
                 .multilineTextAlignment(.center)
 
-            TrackpadDemoView()
-                .frame(width: 340, height: 200)
-                .accessibilityHidden(true)
+            // The real map with your levels, not a drawing of one.
+            LiveTrackpadView(model: model, settings: store.settings)
+                .frame(width: 340, height: 210)
 
             Grid(alignment: .leading, horizontalSpacing: 28, verticalSpacing: 6) {
                 GridRow {
@@ -240,10 +246,15 @@ struct OnboardingView: View {
             Text("Double-tap the corners")
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
 
-            CornerTutorialView()
-                .frame(width: 360, height: 170)
+            // Corners are picked right here, with the same popover as Settings.
+            LiveTrackpadView(
+                model: model,
+                settings: store.settings,
+                cornerEditor: { AnyView(CornerEditor(corner: $0, model: model, store: store)) }
+            )
+                .frame(width: 340, height: 210)
 
-            Text("Double-tap a corner to run its action. Pick one per corner on the Trackpad page in Settings. Twelve actions include Mute, Lock screen, Screenshot, Open app, and Shortcuts. Top-right mutes by default.")
+            Text("Double-tap a corner on the trackpad to run its action. Click a corner here to pick one: Mute, Lock screen, Screenshot, Open app, Shortcuts and more.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 500)
@@ -281,57 +292,6 @@ struct OnboardingView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 420)
-        }
-    }
-}
-
-private struct TrackpadDemoView: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var sliding = false
-
-    // Scoped to the two dots. A withAnimation in onAppear ran during the
-    // window's first layout, so the endless animation also moved other views:
-    // the Continue label kept drifting off its capsule.
-    private var slide: Animation? {
-        reduceMotion ? nil : .easeInOut(duration: 1.6).repeatForever(autoreverses: true)
-    }
-
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack {
-                RoundedRectangle(cornerRadius: 22)
-                    .fill(Color(nsColor: .controlBackgroundColor))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 22)
-                            .stroke(Color.primary.opacity(0.08), lineWidth: 1)
-                    )
-
-                Capsule()
-                    .fill(Color(nsColor: .systemYellow).opacity(0.85))
-                    .frame(width: 6, height: proxy.size.height * 0.7)
-                    .position(x: 18, y: proxy.size.height / 2)
-
-                Capsule()
-                    .fill(Color.primary.opacity(0.85))
-                    .frame(width: 6, height: proxy.size.height * 0.7)
-                    .position(x: proxy.size.width - 18, y: proxy.size.height / 2)
-
-                Circle()
-                    .fill(Color(nsColor: .systemYellow))
-                    .frame(width: 18, height: 18)
-                    .position(x: 18, y: proxy.size.height * (sliding ? 0.7 : 0.35))
-                    .animation(slide, value: sliding)
-
-                Circle()
-                    .fill(Color.primary)
-                    .frame(width: 18, height: 18)
-                    .position(x: proxy.size.width - 18, y: proxy.size.height * (sliding ? 0.3 : 0.65))
-                    .animation(slide, value: sliding)
-            }
-        }
-        .onAppear {
-            guard !reduceMotion else { return }
-            sliding = true
         }
     }
 }

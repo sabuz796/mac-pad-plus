@@ -15,7 +15,8 @@ struct SettingsView: View {
     /// The edge or corner the Trackpad pane edits.
     // Starts empty: the Side edges settings always show, so a ring on the
     // rails at rest said nothing.
-    @State private var selection: PadPart?
+    // An edge is always selected, so the editor under the map is never empty.
+    @State private var selection: PadPart? = .edge(.left)
 
     static let sections: [(name: String, icon: String)] = [
         ("General", "gearshape"),
@@ -188,13 +189,13 @@ struct SettingsView: View {
                     model: model,
                     settings: store.settings,
                     selection: $selection,
-                    cornerEditor: { AnyView(cornerEditor($0)) },
+                    cornerEditor: { AnyView(CornerEditor(corner: $0, model: model, store: store)) },
                     activeHeight: $store.settings.activeHeight,
                     edgeWidth: $store.settings.edgeWidth
                 )
                     .frame(width: 380, height: 235)
 
-                Text("Click a corner to pick its action. Point at the map to drag the active area and the edge width.")
+                Text("Click an edge or corner to change it. Point at the map to drag the handles.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -202,55 +203,8 @@ struct SettingsView: View {
             .padding(.vertical, 4)
         }
 
-        // Under the map: the top and bottom gestures are named here, since
-        // their bars on the map are thin.
-        Section("Gestures") {
-            ForEach(["Left", "Right"], id: \.self) { side in
-                let brightness = (side == "Left") != store.settings.swapSides
-                gestureRow(
-                    brightness ? "sun.max.fill" : "speaker.wave.2.fill",
-                    "\(side) edge · \(brightness ? "Brightness" : "Volume")",
-                    detail: "Slide up or down."
-                )
-            }
-            gestureRow(
-                "keyboard",
-                "Top edge · Keyboard light",
-                detail: model.keyboardAvailable
-                    ? "Pull down from the top to brighten the light, push back up to dim it."
-                    : "This Mac has no keyboard light.",
-                // No switch that reads On for a light that is not there.
-                isOn: model.keyboardAvailable ? $store.settings.keyboardEdgeEnabled : nil,
-                status: "Not available"
-            )
-            gestureRow(
-                "playpause.fill",
-                "Bottom edge · Media",
-                detail: "While something plays, swipe for the next or previous track, or to skip on YouTube. Double-tap to play or pause.",
-                isOn: $store.settings.mediaStripEnabled
-            )
-            if store.settings.mediaStripEnabled {
-                LabeledContent {
-                    SegmentPicker(
-                        title: "Video skip",
-                        options: AppSettings.skipChoices,
-                        selection: $store.settings.skipSeconds,
-                        label: { "\($0) s" }
-                    )
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Video skip")
-                        Text("How far a swipe jumps in a YouTube video.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-
-        // Always shown: hidden after a click on the top bar, bottom bar or a
-        // corner, Active area was hard to find.
-        sideEdgeInspector
+        // What the map selects, edited here: one place per setting.
+        partEditor
 
         // These apply to every edge and corner, so every selection shows them.
         behavior
@@ -308,34 +262,86 @@ struct SettingsView: View {
         }
     }
 
-    @ViewBuilder
-    private var sideEdgeInspector: some View {
-        Section("Side edges") {
-            toggleRow(
-                "Swap sides",
-                detail: "Use the left edge for volume and the right edge for brightness.",
-                isOn: $store.settings.swapSides
-            )
+    private var selectedEdge: MacPadCore.Edge {
+        if case .edge(let edge) = selection { return edge }
+        return .left
+    }
 
-            LabeledContent {
-                // The presets and the map handle edit one value. A dragged
-                // height in between selects no preset.
-                SegmentPicker(
-                    title: "Active area",
-                    options: ActiveArea.allCases.map { Optional($0) },
-                    selection: Binding(
-                        get: { ActiveArea.preset(for: store.settings.activeHeight) },
-                        set: { if let area = $0 { store.settings.activeHeight = area.maxY } }
-                    ),
-                    label: { $0?.displayName ?? "" }
+    @ViewBuilder
+    private var partEditor: some View {
+        switch selectedEdge {
+        case .left, .right:
+            let brightness = (selectedEdge == .left) != store.settings.swapSides
+            Section("\(selectedEdge == .left ? "Left" : "Right") edge") {
+                gestureRow(
+                    brightness ? "sun.max.fill" : "speaker.wave.2.fill",
+                    brightness ? "Brightness" : "Volume",
+                    detail: "Slide up or down."
                 )
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Active area")
-                    Text(activeAreaText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
+                toggleRow(
+                    "Swap sides",
+                    detail: "Use the left edge for volume and the right edge for brightness.",
+                    isOn: $store.settings.swapSides
+                )
+                LabeledContent {
+                    // The presets and the map handle edit one value. A dragged
+                    // height in between selects no preset.
+                    SegmentPicker(
+                        title: "Active area",
+                        options: ActiveArea.allCases.map { Optional($0) },
+                        selection: Binding(
+                            get: { ActiveArea.preset(for: store.settings.activeHeight) },
+                            set: { if let area = $0 { store.settings.activeHeight = area.maxY } }
+                        ),
+                        label: { $0?.displayName ?? "" }
+                    )
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Active area")
+                        Text(activeAreaText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                }
+            }
+        case .top:
+            Section("Top edge") {
+                gestureRow(
+                    "keyboard",
+                    "Keyboard light",
+                    detail: model.keyboardAvailable
+                        ? "Pull down from the top to brighten the light, push back up to dim it."
+                        : "This Mac has no keyboard light.",
+                    // No switch that reads On for a light that is not there.
+                    isOn: model.keyboardAvailable ? $store.settings.keyboardEdgeEnabled : nil,
+                    status: "Not available"
+                )
+            }
+        case .bottom:
+            Section("Bottom edge") {
+                gestureRow(
+                    "playpause.fill",
+                    "Media",
+                    detail: "While something plays, swipe for the next or previous track, or to skip on YouTube. Double-tap to play or pause.",
+                    isOn: $store.settings.mediaStripEnabled
+                )
+                if store.settings.mediaStripEnabled {
+                    LabeledContent {
+                        SegmentPicker(
+                            title: "Video skip",
+                            options: AppSettings.skipChoices,
+                            selection: $store.settings.skipSeconds,
+                            label: { "\($0) s" }
+                        )
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Video skip")
+                            Text("How far a swipe jumps in a YouTube video.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
         }
@@ -344,107 +350,6 @@ struct SettingsView: View {
     private var activeAreaText: String {
         let percent = Int((store.settings.activeHeight * 100).rounded())
         return percent >= 100 ? "Whole side edges" : "Lower \(percent)% of the side edges"
-    }
-
-    /// The popover from a corner dot: every action in one list, then what the picked one needs.
-    private func cornerEditor(_ corner: Corner) -> some View {
-        let action = store.settings.cornerActions[corner.rawValue]
-        let choose = { (new: CornerAction?) in store.settings.cornerActions[corner.rawValue] = new }
-
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("\(corner.displayName) corner · Double-tap")
-                .font(.headline)
-
-            VStack(spacing: 0) {
-                CornerActionRow(title: "None", symbol: "minus.circle", isSelected: action == nil) { choose(nil) }
-                ForEach(CornerAction.allCases, id: \.self) { option in
-                    CornerActionRow(title: option.displayName, symbol: option.symbolName, isSelected: action == option) {
-                        choose(option)
-                    }
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Double-tap action")
-
-            if let action, let note = cornerNote(action) {
-                Text(note)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            // Every corner with this action shares one shortcut, one key combo and one app.
-            if let action, [.shortcut, .keyCombo, .openApp].contains(action),
-               let other = Corner.allCases.first(where: { $0 != corner && store.settings.cornerActions[$0.rawValue] == action }) {
-                Text("Shared with the \(other.displayName.lowercased()) corner.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            if action == .shortcut {
-                TextField("Shortcut name", text: $store.settings.shortcutName, prompt: Text("Shortcut name"))
-                    .textFieldStyle(.roundedBorder)
-            } else if action == .keyCombo {
-                LabeledContent("Keys") {
-                    KeyComboRecorder(
-                        keyCode: $store.settings.keyComboKeyCode,
-                        modifiers: $store.settings.keyComboModifiers
-                    )
-                }
-            } else if action == .openApp {
-                LabeledContent("App") {
-                    HStack(spacing: 6) {
-                        if !store.settings.appPath.isEmpty {
-                            Image(nsImage: NSWorkspace.shared.icon(forFile: store.settings.appPath))
-                                .resizable()
-                                .frame(width: 16, height: 16)
-                                .accessibilityHidden(true)
-                            Text(URL(fileURLWithPath: store.settings.appPath).deletingPathExtension().lastPathComponent)
-                                .lineLimit(1)
-                        }
-                        Button(store.settings.appPath.isEmpty ? "Choose…" : "Change…") { chooseApp() }
-                    }
-                }
-            }
-
-            if let action, action.needsAccessibility, !model.permissionGranted {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "hand.raised.fill")
-                        .foregroundStyle(Color(nsColor: .systemOrange))
-                        .accessibilityHidden(true)
-                    Text("\(action.displayName) needs Accessibility.")
-                    Spacer(minLength: 0)
-                    Button("Open Accessibility Settings") {
-                        model.onRequestPermission?()
-                    }
-                }
-                .font(.callout)
-            }
-        }
-        .padding(14)
-        .frame(width: 280)
-    }
-
-    private func chooseApp() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.application]
-        panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.prompt = "Choose"
-        if panel.runModal() == .OK, let url = panel.url {
-            store.settings.appPath = url.path
-        }
-    }
-
-    private func cornerNote(_ action: CornerAction) -> String? {
-        switch action {
-        case .mute: return "Toggles the system mute."
-        case .sleepDisplay: return "Sleeps the whole Mac."
-        case .shortcut: return "Runs a shortcut from the Shortcuts app."
-        case .keyCombo: return "Sends the recorded keys."
-        case .muteMicrophone: return "Toggles the input device mute."
-        case .nextOutput: return "Switches the default output device."
-        case .showDesktop: return "Moves every window aside. Double-tap again to bring them back."
-        case .openApp: return "Opens the app, or brings it to the front."
-        case .lock, .screenshot, .missionControl, .screenSaver: return nil
-        }
     }
 
     // MARK: Feedback
@@ -579,38 +484,5 @@ struct SegmentPicker<Value: Hashable>: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label(option))
         .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-/// One action in a corner popover: icon, name and a checkmark.
-private struct CornerActionRow: View {
-    let title: String
-    let symbol: String
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .frame(width: 18)
-                    .foregroundStyle(.secondary)
-                Text(title)
-                    .fontWeight(isSelected ? .semibold : .regular)
-                Spacer(minLength: 0)
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Color.accentColor)
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .contentShape(Rectangle())
-            .hoverHighlight()
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

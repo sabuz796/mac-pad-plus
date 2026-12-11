@@ -9,7 +9,7 @@ enum PadPart: Hashable {
 
 /// The trackpad as the app's signature object. The side rails fill with the
 /// live levels, the corners show their actions, and the edge just slid
-/// lights up. With a selection binding, every corner is a button.
+/// lights up. With a selection binding, every edge and corner is a button.
 struct LiveTrackpadView: View {
     @ObservedObject var model: AppModel
     let settings: AppSettings
@@ -32,7 +32,8 @@ struct LiveTrackpadView: View {
 
     private static let yellow = Color(nsColor: .systemYellow)
 
-    private var isEditing: Bool { selection != nil }
+    // Onboarding passes only a corner editor: corners to pick, no edge editor.
+    private var isEditing: Bool { selection != nil || cornerEditor != nil }
     private var keyboardOn: Bool { model.keyboardAvailable && settings.keyboardEdgeEnabled }
 
     var body: some View {
@@ -179,15 +180,21 @@ struct LiveTrackpadView: View {
                 .strokeBorder(line, lineWidth: 1)
                 .frame(width: max(width - 4, 0), height: max(height - 4, 0))
         }
+        // All four on hover; at rest only the selected edge, which is how the
+        // map shows what the editor under it is editing.
+        let shown = { (edge: MacPadCore.Edge, hover: Double) in
+            reveal ? hover : (isSelected(.edge(edge)) ? 1 : 0)
+        }
         return ZStack {
             outline(side, bandHeight).position(x: side / 2, y: bandMid)
+                .opacity(shown(.left, 1))
             outline(side, bandHeight).position(x: size.width - side / 2, y: bandMid)
+                .opacity(shown(.right, 1))
             outline(size.width - 2 * topInset, strip).position(x: size.width / 2, y: strip / 2)
-                .opacity(0.75)
+                .opacity(shown(.top, 0.75))
             outline(size.width - 2 * bottomInset, strip).position(x: size.width / 2, y: size.height - strip / 2)
-                .opacity(0.75)
+                .opacity(shown(.bottom, 0.75))
         }
-        .opacity(reveal ? 1 : 0)
         .animation(reduceMotion || dragging || draggingWidth ? nil : Motion.glide, value: widthShare)
         .animation(reduceMotion || dragging ? nil : Motion.glide, value: activeShare)
         .accessibilityHidden(true)
@@ -438,16 +445,19 @@ struct LiveTrackpadView: View {
 
     // MARK: Helpers
 
-    /// A plain part on the panel, or a button that selects it in Settings.
+    /// A plain part on the panel, or a button in Settings: an edge selects
+    /// itself for the editor under the map, a corner opens its popover.
     @ViewBuilder
     private func pick(_ part: PadPart, label: String, @ViewBuilder content: () -> some View) -> some View {
-        // Only corners open something, so only corners are buttons; an edge
-        // that only drew a ring read as broken.
-        if let selection, case .corner = part {
+        let corner: Corner? = if case .corner(let corner) = part { corner } else { nil }
+        if corner == nil ? selection != nil : cornerEditor != nil {
             Button {
-                withAnimation(reduceMotion ? nil : Motion.snap) { selection.wrappedValue = part }
-                // Set here, not from the selection, so a second click on the same corner opens it again.
-                if case .corner(let corner) = part, cornerEditor != nil { openCorner = corner }
+                if let corner {
+                    // A corner never takes the selection, so the editor under the map stays put.
+                    openCorner = corner
+                } else {
+                    withAnimation(reduceMotion ? nil : Motion.snap) { selection?.wrappedValue = part }
+                }
             } label: {
                 content().contentShape(Rectangle())
             }
@@ -476,7 +486,8 @@ struct LiveTrackpadView: View {
     }
 
     private func isSelected(_ part: PadPart) -> Bool {
-        selection?.wrappedValue == part
+        if case .corner(let corner) = part { return openCorner == corner }
+        return selection?.wrappedValue == part
     }
 
     private func flash(_ edge: MacPadCore.Edge) {

@@ -107,7 +107,7 @@ When setup is done, look for the MacPad+ icon in the menu bar. Click it to see y
 
 Click the menu bar icon, then **Settings…**.
 
-- **Trackpad:** click a corner on the trackpad picture and pick its action from the list. Turn on **Swap sides** under Side edges to put volume on the left. **Edge width** sets how wide the edges are.
+- **Trackpad:** click an edge on the trackpad picture to change it below the picture: Swap sides and Active area for the side edges, the keyboard light for the top, media and Video skip for the bottom. Click a corner to pick its action. **Edge width** sets how wide the edges are.
 - **Feedback:** how strong the tick feels, and where the level bar shows.
 - **General:** **Launch at login**, and how often MacPad+ looks for updates.
 

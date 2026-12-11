@@ -7,7 +7,6 @@ All notable changes to MacPad+ are listed here.
 ### Added
 - Drag the blue handle on a side rail of the Trackpad map to set the active area to any height. It snaps to the Full, 3/4, 1/2 and 1/4 presets. The map in the panel, in onboarding and in Settings shows the part that does nothing as a dashed outline.
 - Video skip: pick how far a bottom swipe jumps in a YouTube video: 10 s (the default), 15 s or 30 s.
-- The Side edges settings (Active area, Swap sides) stay below the map whatever part of it you click.
 - Brightness, volume and the keyboard light move from their current level. At 50%, a slide up goes above 50% and a slide down goes below it, at the same speed wherever your finger lands on the edge.
 - The Settings map stays clean: at rest it shows only the rails and the numbers. Point at it and thin outlines show each edge zone to scale, with dot handles and their values to drag the active area and the edge width.
 - Corners have their own room. A side slide starts only between the corners, with a small gap above and below them, so a corner tap that lands a little off never starts a slide. The map draws the rails over exactly that part and the corner buttons inside the corners, apart from the rails.
@@ -15,9 +14,11 @@ All notable changes to MacPad+ are listed here.
 - Require a key: pick which key to hold, Fn or Option (the default), Fn, Option, Control, Command or Shift. It stays off by default.
 
 ### Changed
+- Settings > Trackpad: click any edge on the map and its settings show right below it. The map outlines the edge you picked. The separate Gestures list and Side edges section are gone, so each setting shows once.
+- Onboarding shows the live trackpad map: your real levels on the welcome page, and on the corners page you click a corner to pick its action, with the same list as Settings. The two-dot demo and the grey-squares picture are gone.
+- On the Accessibility page of onboarding, only "Open Accessibility Settings" is blue; Continue is a plain button until access is on.
 - Brightness, volume and keyboard light slides move in fine steps, so a slide glides instead of jumping 16 levels. The haptic ticks stay at 16.
 - The HUD level bar fills part of a segment, so it follows your finger.
-- The keyboard light HUD shows the current level as soon as you touch the top edge.
 - A bottom swipe works only while something plays. Otherwise the HUD says "No media playing". Double-tap to play or pause still works anytime.
 
 ### Fixed
