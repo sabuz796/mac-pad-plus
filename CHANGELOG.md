@@ -22,6 +22,7 @@ All notable changes to MacPad+ are listed here.
 - A bottom swipe works only while something plays. Otherwise the HUD says "No media playing". Double-tap to play or pause still works anytime.
 
 ### Fixed
+- On the Settings map, both side rails now act the same: a click selects the edge, and a drag on a handle changes the active area or edge width. Before, the last-drawn handle caught clicks over the whole map, so one rail only selected and the other only dragged.
 - After an update, the setup card and the auto-install setting say to remove MacPad+ from Accessibility and add it again. Turning the switch off and on is not enough.
 - The Settings map comes first on the Trackpad page, fully in view. On hover it shows one line, "Area Full · Width 5%", that no longer runs into the readouts or corner buttons.
 - A finger that only rests on the top edge, or just misses a top corner, no longer shows the keyboard HUD. The maps and the Try it checks light up only when a slide changes a level.

@@ -226,7 +226,6 @@ struct LiveTrackpadView: View {
             .scaleEffect(draggingWidth ? 1.3 : 1)
             .frame(width: 24, height: 24)
             .contentShape(Rectangle())
-            .position(x: x, y: y)
             .opacity(reveal ? 1 : 0)
             .allowsHitTesting(reveal)
             .animation(reduceMotion || draggingWidth ? nil : Motion.glide, value: widthShare)
@@ -259,6 +258,9 @@ struct LiveTrackpadView: View {
                     binding.wrappedValue = Self.clampWidth(binding.wrappedValue + step)
                 }
             }
+            // Last: after it, every modifier covers the whole map, and the
+            // top handle took clicks meant for the rails and the other handles.
+            .position(x: x, y: y)
     }
 
     /// The same range and rounding as the Edge width slider.
@@ -380,7 +382,6 @@ struct LiveTrackpadView: View {
             .scaleEffect(dragging ? 1.3 : 1)
             .frame(width: 26, height: 26)
             .contentShape(Rectangle())
-            .position(x: x, y: y)
             .opacity(reveal ? 1 : 0)
             .allowsHitTesting(reveal)
             .animation(reduceMotion || dragging ? nil : Motion.glide, value: activeShare)
@@ -414,6 +415,9 @@ struct LiveTrackpadView: View {
                     binding.wrappedValue = ActiveArea.snap(binding.wrappedValue + step)
                 }
             }
+            // Last: after it, every modifier covers the whole map, and the
+            // top handle took clicks meant for the rails and the other handles.
+            .position(x: x, y: y)
     }
 
     private func readout(isBrightness: Bool) -> some View {
