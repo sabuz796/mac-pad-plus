@@ -70,6 +70,13 @@ final class KeyboardBacklightService {
         return getBrightness(client, getSelector, keyboardID)
     }
 
+    /// Whether `set` can work now, so the slide needs no Accessibility.
+    var canSet: Bool {
+        guard let client, setBrightness != nil else { return false }
+        if let isSuppressed { return !isSuppressed(client, suppressedSelector, keyboardID) }
+        return true
+    }
+
     /// Sets any level at once. Returns false when the setter is missing or the
     /// light is suppressed, so the caller can post keys instead.
     func set(_ value: Float) -> Bool {

@@ -42,7 +42,7 @@ final class GestureController {
     private var lastSystemValue: Float = -1
     private var lastSegment: Int = -1
     private var keyboardStep: Int = -1
-    private var keyboardPickedUp = false
+    private var slideStartY: Float = 0.5
     private var keyboardTrusted = false
     private var cursorFrozen = false
     private var gestureActive = false
@@ -190,7 +190,8 @@ final class GestureController {
             // A blocked slide is not an active gesture, so no watchdog fires
             // mid-touch to hide the HUD or restart the slide.
             if edge == .top, settings.keyboardEdgeEnabled, keyboard.isAvailable {
-                keyboardTrusted = AXIsProcessTrusted()
+                // Only the key fallback needs Accessibility; the setter does not.
+                keyboardTrusted = keyboard.canSet || AXIsProcessTrusted()
                 if !keyboardTrusted {
                     showPermissionNeeded(settings)
                     return
@@ -207,11 +208,10 @@ final class GestureController {
                 scheduleWatchdog()
                 let target = target(for: edge, settings: settings)
                 startValue = currentValue(for: target)
+                slideStartY = engine.slideStartY ?? 0.5
                 if target == .keyboard {
                     keyboardStep = Int((startValue * Float(keyboardSteps)).rounded())
-                    keyboardPickedUp = false
-                    // The level follows only once the finger reaches it, so
-                    // show where it is now: the HUD is the target to pull to.
+                    // Shows the light's level as soon as the finger lands.
                     showKeyboardHUD(startValue, settings: settings)
                 }
                 if settings.cursorFreeze {
@@ -231,7 +231,13 @@ final class GestureController {
                 return
             }
             // Trackpad y grows upward. A positive delta increases the level.
-            let value = mapper.value(start: startValue, delta: delta, fine: isFine)
+            let value = mapper.value(
+                start: startValue,
+                delta: delta,
+                fine: isFine,
+                startY: slideStartY,
+                warmupDistance: engine.warmupDistance
+            )
             let systemValue = mapper.quantized(value, steps: smoothSteps)
 
             if abs(systemValue - lastSystemValue) > 0.0001 {
@@ -596,8 +602,8 @@ final class GestureController {
             warmupDistance: engine.warmupDistance
         )
         let step = Int((mapper.quantized(value, steps: keyboardSteps) * Float(keyboardSteps)).rounded())
-        keyboardPickedUp = mapper.keyboardFollows(step: step, currentStep: keyboardStep, pickedUp: keyboardPickedUp)
-        guard keyboardPickedUp else { return }
+        // No pick-up: the light follows the finger from the first pull, so
+        // the slide never looks dead while the finger is above the level.
         let smooth = mapper.quantized(value, steps: smoothSteps)
         guard abs(smooth - lastSystemValue) > 0.0001 else { return }
         lastSystemValue = smooth

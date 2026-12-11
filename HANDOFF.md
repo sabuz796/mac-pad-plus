@@ -8,7 +8,7 @@
 
 ## State
 - MacPad+ 0.1.0 (build 1) is a working prototype. It builds and passes 76 unit tests.
-- Unreleased (2026-12-11, on this branch, not pushed): smooth slides (256 steps, part-filled HUD segments), keyboard light by the CoreBrightness setter with keys as fallback, active area as any height dragged on the map (`AppSettings.activeHeight`, old `activeArea` read once), YouTube skip 10/15/30 s, media swipe only while something plays, Require a key with a chosen key. Not tested by hand yet.
+- Unreleased (2026-12-11, on this branch, not pushed): smooth slides (256 steps, part-filled HUD segments), keyboard light by the CoreBrightness setter with keys as fallback, active area as any height dragged on the map (`AppSettings.activeHeight`, old `activeArea` read once), YouTube skip 10/15/30 s, media swipe only while something plays, Require a key with a chosen key. Second fix the same day: side slides scale their rate to the room left on the pad (`ValueMapper.value(start:delta:fine:startY:warmupDistance:)`), and the keyboard pull has no pick-up and skips the Accessibility gate when the setter works. Not tested by hand yet.
 - This branch builds UI direction B, "Live Trackpad": the panel shows a live map of the trackpad (`LiveTrackpadView`), one setup card replaces two warnings, a Gestures list leads the Trackpad page and the map labels the Keyboard and Media bars, the HUD can show beside the slid edge (`HUDPosition`, Bottom by default), and Settings has three panes: General, Trackpad (clickable map; edges show settings below it, and corners open a popover with the action list), Feedback.
 - Security audit (quick, source-only) of 2026-12-11 is fixed: hardened runtime on every build, signed update feed, feed URL only from Info.plist, key-combo rule at send time, mic mute on every channel. Report outside the repo; nothing confirmed, 3 leads and 2 gaps, all addressed.
 - Two polish passes and three review rounds by an Opus judge are done and answered (`.100x/`, not in git). Not yet tested by hand on a real trackpad: that is the release gate.
@@ -57,7 +57,9 @@
 - Ad-hoc builds lose Accessibility on every rebuild. A local self-signed certificate keeps the grant; README explains the setup.
 
 ## Decisions + why
-- Keyboard light writes with `setBrightness:forKeyboard:` (measured 2026-12-11: sets at once and reads back), keys only when it fails or the light is suppressed. Pick-up stays, so a slide never drops the light to 0 first.
+- Keyboard light writes with `setBrightness:forKeyboard:` (measured 2026-12-11 through the app service: 0.1, 0.35, 0.6, 0.9 set and read back without Accessibility), keys only when it fails or the light is suppressed.
+- No pick-up on the keyboard pull (owner reported it as not working): the light follows the finger from the first pull, so a short pull dims it.
+- Side slides keep the 1.4 rate when there is room, and speed up only so the pad rim is 0% or 100%: a low start in Lower 1/4 could not reach 0 before.
 - "Is something playing" = output device running somewhere (CoreAudio) or MediaRemote isPlaying within 0.3 s. Double-tap play/pause is never blocked, or a paused track could not resume.
 - YouTube 15 s sends L plus the right arrow: YouTube has no 15 s key. Guess: the arrow seeks only when the page, not a text field, has focus.
 - Ad-hoc release signing: the owner has no Apple Developer ID. Cost: Accessibility must be granted again after each update; Sparkle still accepts the update because it checks the EdDSA key, not the signing identity.

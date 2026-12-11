@@ -31,6 +31,12 @@ public final class GestureEngine {
     }
 
     private var state: State = .idle
+
+    /// Where the finger of the current slide landed, or nil with no slide.
+    public var slideStartY: Float? {
+        if case .tracking(let tracked) = state { return Float(tracked.start.y) }
+        return nil
+    }
     private var lastTypingTime: Double = -.infinity
     private var pendingCornerTap: (corner: Corner, contactID: Int32, beganTime: Double, lastSeenTime: Double, point: CGPoint)?
     private var lastBottomTapTime: Double = -.infinity

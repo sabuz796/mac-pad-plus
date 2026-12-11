@@ -17,6 +17,8 @@ All notable changes to MacPad+ are listed here.
 
 ### Fixed
 - The keyboard light slide uses the backlight setter, so it moves at once and smoothly. It falls back to the illumination keys when macOS has turned the light off.
+- The keyboard light follows your finger from the first pull. Before, nothing happened until your finger passed the current level. It no longer needs Accessibility unless macOS has turned the light off.
+- A side slide always reaches 0% and 100%, wherever it starts. Before, a slide that started low in a small active area could only lower the level a little.
 
 ## [0.1.0] - 2026-12-11
 

@@ -478,6 +478,14 @@ final class GestureEngineTests: XCTestCase {
         }
         return open
     }
+
+    func testSlideStartYIsWhereTheFingerLanded() {
+        let engine = GestureEngine()
+        XCTAssertNil(engine.slideStartY)
+        let touch = TouchSample(id: 1, phase: .began, x: 0.02, y: 0.3, minorAxis: 7, majorAxis: 7.5, timestamp: 1)
+        _ = engine.process(frame: TouchFrame(samples: [touch], timestamp: 1), fine: false, edges: EdgeZone())
+        XCTAssertEqual(engine.slideStartY, 0.3)
+    }
 }
 
 /// A small fixed-seed generator so the random test fails the same way every run.

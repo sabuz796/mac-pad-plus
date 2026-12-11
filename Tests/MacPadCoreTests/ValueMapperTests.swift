@@ -46,20 +46,37 @@ final class ValueMapperTests: XCTestCase {
         XCTAssertEqual(mapper.keyboardLevel(delta: 0, edgeWidth: 0.05, warmupDistance: 0.05), 0)
     }
 
-    func testKeyboardSlidePicksUpAtCurrentStepThenFollows() {
-        let mapper = ValueMapper()
-        // Current backlight step is 8. A finger below it changes nothing.
-        XCTAssertFalse(mapper.keyboardFollows(step: 3, currentStep: 8, pickedUp: false))
-        // Reaching the current step picks up the slide.
-        XCTAssertTrue(mapper.keyboardFollows(step: 8, currentStep: 8, pickedUp: false))
-        // After pick-up, moving below the old step still follows.
-        XCTAssertTrue(mapper.keyboardFollows(step: 2, currentStep: 8, pickedUp: true))
-    }
-
     func testSegment() {
         let mapper = ValueMapper()
         XCTAssertEqual(mapper.segment(0.52), 8)
         XCTAssertEqual(mapper.segment(-0.2), 0)
         XCTAssertEqual(mapper.segment(1.2), 16)
+    }
+}
+
+final class SlideRoomTests: XCTestCase {
+    private let mapper = ValueMapper()
+
+    func testLowStartCanStillSlideToZero() {
+        // A slide that starts low in a Lower 1/4 area: the room left below,
+        // after the warm-up and the edge margin, must take the level to 0.
+        let room = 0.2 - 0.05 - ValueMapper.edgeMargin
+        XCTAssertEqual(mapper.value(start: 0.8, delta: -room, fine: false, startY: 0.2, warmupDistance: 0.05), 0, accuracy: 0.001)
+        // Halfway down the room is halfway to 0.
+        XCTAssertEqual(mapper.value(start: 0.8, delta: -room / 2, fine: false, startY: 0.2, warmupDistance: 0.05), 0.4, accuracy: 0.001)
+    }
+
+    func testHighStartCanStillSlideToFull() {
+        let room = 1 - 0.85 - 0.05 - ValueMapper.edgeMargin
+        XCTAssertEqual(mapper.value(start: 0.1, delta: room, fine: false, startY: 0.85, warmupDistance: 0.05), 1, accuracy: 0.001)
+    }
+
+    func testRoomySlideKeepsTheNormalRate() {
+        XCTAssertEqual(mapper.value(start: 0.5, delta: 0.1, fine: false, startY: 0.5, warmupDistance: 0.05), 0.64, accuracy: 0.001)
+        XCTAssertEqual(mapper.value(start: 0.5, delta: -0.1, fine: false, startY: 0.5, warmupDistance: 0.05), 0.36, accuracy: 0.001)
+    }
+
+    func testPreciseSlideKeepsItsRate() {
+        XCTAssertEqual(mapper.value(start: 0.8, delta: -0.1, fine: true, startY: 0.2, warmupDistance: 0.05), 0.751, accuracy: 0.001)
     }
 }
