@@ -82,8 +82,7 @@ final class MultitouchSource {
     private var stopDevice: MTDeviceStopFunc?
     private var onFrame: ((TouchFrame) -> Void)?
     private var isRunning = false
-    private var activeIDs: Set<Int32> = []
-    private var lastPoints: [Int32: MTPoint] = [:]
+    private var tracker = ContactTracker()
 
     private(set) var lastError: String?
     private(set) var deviceID: UInt64 = 0
@@ -184,8 +183,7 @@ final class MultitouchSource {
         self.deviceList = list
         self.unregister = unregister
         self.stopDevice = stopDevice
-        activeIDs = []
-        lastPoints = [:]
+        tracker = ContactTracker()
         isRunning = true
         lock.unlock()
 
@@ -225,8 +223,7 @@ final class MultitouchSource {
         self.framework = nil
         self.onFrame = nil
         isRunning = false
-        activeIDs = []
-        lastPoints = [:]
+        tracker = ContactTracker()
         lock.unlock()
         withExtendedLifetime(list) {}
 
@@ -248,15 +245,12 @@ final class MultitouchSource {
             return
         }
 
-        var frame: TouchFrame?
+        var samples: [TouchSample] = []
         if let contacts, count > 0 {
             let buffer = UnsafeBufferPointer(
                 start: contacts.assumingMemoryBound(to: MTContact.self),
                 count: Int(count)
             )
-
-            var samples: [TouchSample] = []
-            var newIDs: Set<Int32> = []
 
             for contact in buffer {
                 guard contact.state != 0, contact.pathIndex != 0 else { continue }
@@ -267,13 +261,9 @@ final class MultitouchSource {
                     continue
                 }
 
-                let phase: TouchSample.Phase = activeIDs.contains(contact.pathIndex) ? .moved : .began
-                newIDs.insert(contact.pathIndex)
-                lastPoints[contact.pathIndex] = point
-
                 samples.append(TouchSample(
                     id: contact.pathIndex,
-                    phase: phase,
+                    phase: .moved,
                     x: point.x,
                     y: point.y,
                     minorAxis: contact.minorAxis,
@@ -281,61 +271,12 @@ final class MultitouchSource {
                     timestamp: timestamp
                 ))
             }
-
-            if newIDs.isEmpty {
-                frame = emitLift(timestamp: timestamp)
-            } else {
-                for id in activeIDs.subtracting(newIDs) {
-                    if let point = lastPoints[id] {
-                        samples.append(TouchSample(
-                            id: id,
-                            phase: .ended,
-                            x: point.x,
-                            y: point.y,
-                            minorAxis: 0,
-                            timestamp: timestamp
-                        ))
-                    }
-                    lastPoints[id] = nil
-                }
-
-                activeIDs = newIDs
-                if !samples.isEmpty {
-                    frame = TouchFrame(samples: samples, timestamp: timestamp)
-                }
-            }
-        } else {
-            frame = emitLift(timestamp: timestamp)
         }
+        let frame = tracker.update(contacts: samples, timestamp: timestamp)
         lock.unlock()
 
         if let frame {
             onFrame(frame)
         }
-    }
-
-    // Runs while the caller holds the lock; the caller delivers the
-    // returned frame after unlocking.
-    private func emitLift(timestamp: Double) -> TouchFrame? {
-        guard !activeIDs.isEmpty else { return nil }
-
-        var samples: [TouchSample] = []
-        for id in activeIDs {
-            if let point = lastPoints[id] {
-                samples.append(TouchSample(
-                    id: id,
-                    phase: .ended,
-                    x: point.x,
-                    y: point.y,
-                    minorAxis: 0,
-                    timestamp: timestamp
-                ))
-            }
-        }
-
-        activeIDs = []
-        lastPoints = [:]
-        guard !samples.isEmpty else { return nil }
-        return TouchFrame(samples: samples, timestamp: timestamp)
     }
 }
