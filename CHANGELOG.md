@@ -4,6 +4,8 @@ All notable changes to MacPad+ are listed here.
 
 ## [Unreleased]
 
+- The map in Settings > Trackpad draws its blue outlines only while the pointer is on it. The selected edge still shows which settings are below.
+
 ### Added
 - Drag the blue handle on a side rail of the Trackpad map to set the active area to any height. It snaps to the Full, 3/4, 1/2 and 1/4 presets. The map in the panel, in onboarding and in Settings shows the part that does nothing as a dashed outline.
 - Video skip: pick how far a bottom swipe jumps in a YouTube video: 10 s (the default), 15 s or 30 s.

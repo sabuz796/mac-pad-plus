@@ -182,10 +182,10 @@ struct LiveTrackpadView: View {
                 .strokeBorder(line, lineWidth: 1)
                 .frame(width: max(width - 4, 0), height: max(height - 4, 0))
         }
-        // The selected edge at full strength, always: it is how the map shows
-        // what the editor under it edits. The others show faint on hover.
+        // Outlines show only while the pointer is on the map (owner: no blue
+        // once it leaves). The selected edge at full strength, the others faint.
         let shown = { (edge: MacPadCore.Edge, hover: Double) in
-            isSelected(.edge(edge)) ? 1 : (reveal ? hover * 0.35 : 0)
+            reveal ? (isSelected(.edge(edge)) ? 1 : hover * 0.35) : 0
         }
         return ZStack {
             outline(side, sideHeight).position(x: side / 2, y: sideMid)
