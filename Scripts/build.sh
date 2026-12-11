@@ -50,15 +50,11 @@ if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
     cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 fi
 
-# Ad-hoc builds are known to macOS only by their code hash, which changes on
-# every build, so the Accessibility grant is lost each time. A fixed local
-# certificate keeps it. Untrusted self-signed identities still sign, so the
-# lookup skips -v (valid only).
-DEV_IDENTITY="MacPad Dev"
+# Ad hoc by default: there is no Apple Developer ID. macOS knows an ad-hoc app
+# only by its code hash, which changes on every build, so Accessibility must be
+# granted again after each build or update. CODESIGN_IDENTITY picks a
+# certificate instead; "MacPad Dev" keeps the grant across local builds.
 IDENTITY="${CODESIGN_IDENTITY:-}"
-if [ -z "$IDENTITY" ] && security find-identity -p codesigning | grep -q "\"$DEV_IDENTITY\""; then
-    IDENTITY="$DEV_IDENTITY"
-fi
 
 # Every identity gets the hardened runtime: without it, any app running as
 # this user could load its own code into MacPad+ through DYLD_* variables and

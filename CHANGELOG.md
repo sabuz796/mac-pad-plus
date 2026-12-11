@@ -15,6 +15,7 @@ All notable changes to MacPad+ are listed here.
 - Onboarding names all four gestures. "Try it now" also checks the keyboard light and the media strip.
 
 ### Changed
+- Releases are ad hoc signed, because there is no Apple Developer ID. The README explains how to open the app the first time past Gatekeeper, by System Settings or one Terminal line, and how to turn Accessibility on again after each update.
 - Corners no longer offer Play/Pause, Next track or Previous track. The Media strip at the bottom does the same. A corner set to one of them now has no action.
 - One setup card replaces the two warning cards in the panel. It shows the two setup steps and one button for the step that is not done.
 - The Edges and Corners pages in Settings are now one Trackpad page. Click an edge or a corner on the map to change it.

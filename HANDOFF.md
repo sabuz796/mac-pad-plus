@@ -50,10 +50,12 @@
 ## Risks
 - Private frameworks (`MultitouchSupport`, `DisplayServices`, `MediaRemote`, `CoreBrightness`, `CoreDock`) can change in any macOS update. Each symbol is looked up at run time, so a missing one disables a feature instead of crashing (inference for the actuator call, whose signature comes from community headers).
 - `MTDeviceStop` on a trackpad that was just removed could crash inside the framework (guess).
-- Library validation is off (entitlement) because `MacPad Dev` has no Team ID. A same-user process could still drop a library into a user-writable bundle. Remove the entitlement with a Developer ID.
+- Releases are ad hoc (owner's choice, 2026-12-11: no Apple Developer ID). Each update gets a new identity, so every user must remove and re-add MacPad+ in Accessibility after each update. Local builds keep the grant with `CODESIGN_IDENTITY="MacPad Dev"`.
+- Library validation is off (entitlement) because ad-hoc and self-signed builds have no Team ID. A same-user process could still drop a library into a user-writable bundle. Remove the entitlement with a Developer ID.
 - Ad-hoc builds lose Accessibility on every rebuild. A local self-signed certificate keeps the grant; README explains the setup.
 
 ## Decisions + why
+- Ad-hoc release signing: the owner has no Apple Developer ID. Cost: Accessibility must be granted again after each update; Sparkle still accepts the update because it checks the EdDSA key, not the signing identity.
 - Private frameworks allowed: public APIs cannot see finger position at the trackpad edge. Direct distribution only; no Mac App Store.
 - One third-party package: Sparkle (MIT), for updates, signed with our own EdDSA key because there is no Developer ID. Private C functions are called with `dlopen` and `dlsym`.
 - SwiftPM, not an Xcode project. `Scripts/build.sh` assembles and signs the bundle.

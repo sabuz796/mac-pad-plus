@@ -29,7 +29,38 @@ While you slide, you feel a small tick, and a level bar shows on the screen.
 
 ## Install it
 
-There is no ready-made download yet, so you build the app on your own Mac. That sounds hard, but it is three copy-and-paste steps.
+You can download the app, or build it yourself.
+
+### Download it
+
+1. Go to the [latest release](https://github.com/sabuz796/mac-pad-plus/releases/latest) and download `MacPadPlus-<version>.zip`.
+2. Double-click the zip, then drag **MacPadPlus** into your Applications folder.
+3. Open it once. macOS blocks it the first time, because the app is not signed by Apple (that needs a paid Apple Developer account). Let it through with one of the two ways below.
+
+**Way 1: System Settings (no Terminal)**
+
+1. Open MacPad+ from Applications. macOS says it cannot check the app for malware. Click **Done** (not Move to Trash).
+2. Open System Settings > **Privacy & Security** and scroll down to Security.
+3. Next to "MacPadPlus was blocked", click **Open Anyway**, then enter your Mac password.
+4. Open MacPad+ again and click **Open**.
+
+On macOS 14 and older, you can also right-click MacPad+ in Applications, choose **Open**, then click **Open**.
+
+**Way 2: Terminal (one line)**
+
+Open Terminal (Command-Space, type `Terminal`, press Return), paste this line and press Return:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/MacPadPlus.app
+```
+
+It removes the "downloaded from the internet" mark from MacPad+ only. Then open MacPad+ normally.
+
+You do not need to turn off Gatekeeper for your whole Mac (`spctl --master-disable`). That would let every downloaded app run without a check, so it is not recommended.
+
+### Build it yourself
+
+You build the app on your own Mac. That sounds hard, but it is three copy-and-paste steps.
 
 1. **Install Xcode.** Open the App Store, search for "Xcode" and click Get. It is a big download, so give it time. When it is done, open Xcode once. If it asks to install more parts, click Install. Then quit Xcode.
 2. **Open Terminal.** Press Command-Space, type `Terminal` and press Return.
@@ -97,7 +128,21 @@ MacPad+ can only change the built-in screen for now.
 
 ## Update it
 
-When a new version is published on GitHub, MacPad+ updates itself. Until then, you get the newest version by building again. Open Terminal and paste these lines one at a time:
+When a new version is published on GitHub, MacPad+ updates itself. Updates come without the Gatekeeper block.
+
+**After every update, turn Accessibility on again.** The app is not signed by Apple, so macOS sees each new version as a new app and stops trusting it. The panel then shows a setup card. To fix it:
+
+1. Open System Settings > Privacy & Security > **Accessibility**.
+2. Select MacPad+ and remove it with the minus (−) button. Turning the switch off and on is not enough, because the old entry belongs to the old version.
+3. Click the plus (+) button, choose MacPad+ in Applications, and turn its switch on.
+
+Or paste this line into Terminal, then open MacPad+ and grant access again when it asks:
+
+```bash
+tccutil reset Accessibility app.macpad.plus
+```
+
+If you built the app yourself, you get the newest version by building again. Open Terminal and paste these lines one at a time:
 
 ```bash
 cd mac-pad-plus
@@ -133,7 +178,7 @@ macOS does not let normal apps see where your fingers are on the trackpad. MacPa
 
 ## Known limits
 
-- The app is not yet signed by Apple (notarized), so there is no ready-made download.
+- The app is not signed by Apple (notarized). macOS blocks the first open (see [Download it](#download-it)), and you must turn Accessibility on again after each update (see [Update it](#update-it)).
 - It can only change the brightness of the built-in screen, not of an external monitor.
 - It reads one trackpad: the one with the larger surface. A Magic Trackpad is not tested.
 - It cannot see typing in password fields, or in Terminal with Secure Keyboard Entry on. In those places, a resting palm can still change a level.

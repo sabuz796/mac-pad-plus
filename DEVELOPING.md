@@ -34,7 +34,13 @@ A local signing certificate fixes this. macOS then knows the app by its bundle I
 2. Set Name to `MacPad Dev`, Identity Type to Self-Signed Root, and Certificate Type to Code Signing. Leave "Let me override defaults" off, so the certificate holds no name or email.
 3. On the first build, macOS asks whether `codesign` may use the key. Choose Always Allow.
 
-The script signs with `MacPad Dev` when it finds it in the keychain. Without it, the script signs ad hoc and prints a warning. After the first build signed with the certificate, remove the old MacPadPlus entry from Privacy & Security > Accessibility once, or run `tccutil reset Accessibility app.macpad.plus`, and grant access again. Later builds keep the grant.
+The script signs ad hoc unless you name a certificate, because releases are ad hoc (see "Release an update"). For your own builds, pass the certificate:
+
+```sh
+CODESIGN_IDENTITY="MacPad Dev" ./Scripts/build.sh --install
+```
+
+After the first build signed with the certificate, remove the old MacPadPlus entry from Privacy & Security > Accessibility once, or run `tccutil reset Accessibility app.macpad.plus`, and grant access again. Later builds keep the grant.
 
 The private key stays in your login keychain. Nothing goes to Apple, and the repository holds only the name `MacPad Dev`. Never export the key or commit a `.p12` file: an app signed with it would inherit MacPad+'s Accessibility grant on your Mac.
 
@@ -44,7 +50,7 @@ The certificate does not help on other Macs; Gatekeeper treats the app as unsign
 CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./Scripts/build.sh
 ```
 
-Every build uses the hardened runtime, so other apps cannot load their code into MacPad+ and use its Accessibility grant. `Resources/MacPadPlus.entitlements` allows Apple Events (for Sleep) and turns off library validation, because the `MacPad Dev` certificate has no Team ID and macOS would otherwise refuse the bundled Sparkle. Remove the library-validation entitlement once releases use a Developer ID.
+Every build uses the hardened runtime, so other apps cannot load their code into MacPad+ and use its Accessibility grant. `Resources/MacPadPlus.entitlements` allows Apple Events (for Sleep) and turns off library validation, because ad-hoc and self-signed builds have no Team ID and macOS would otherwise refuse the bundled Sparkle. Remove the library-validation entitlement once releases use a Developer ID.
 
 ## Run
 
@@ -80,8 +86,7 @@ Updates use [Sparkle](https://sparkle-project.org) (MIT license). Each update is
 
 One time only:
 
-1. Create the MacPad Dev certificate (see "Keep Accessibility across rebuilds"). Releases must use it: an ad-hoc app gets a new identity each time, and every user would lose the Accessibility grant on each update.
-2. Make the update key. It stays in your login Keychain; only the public key goes in the app.
+1. Make the update key. It stays in your login Keychain; only the public key goes in the app.
 
    ```sh
    .build/artifacts/sparkle/Sparkle/bin/generate_keys
@@ -89,10 +94,12 @@ One time only:
 
    Put the printed public key in `Resources/Info.plist` as `SUPublicEDKey`. Back up the private key with `generate_keys -x <file>` and keep that file in a password manager, never in the repo. If you lose the key, users must download the next version by hand.
 
+Releases are ad hoc signed, because there is no Apple Developer ID. Two things follow for users, and the README explains both: macOS blocks the first open (Gatekeeper), and an ad-hoc app gets a new identity with every version, so users must turn Accessibility on again after each update. The setup card in the panel shows when it is off.
+
 Each release:
 
 1. Raise `CFBundleShortVersionString` in `Resources/Info.plist`. The build number (`CFBundleVersion`), which Sparkle compares, is set by `build.sh` from the commit count, so it rises by itself.
-2. Run `./Scripts/release.sh`. It builds, zips, signs the zip and writes a signed `appcast.xml` into `release/v<version>/`. The app only accepts a signed feed (`SURequireSignedFeed`). It stops if the app is ad-hoc signed, lacks the hardened runtime, or holds your home folder path.
+2. Run `./Scripts/release.sh`. It builds, zips, signs the zip and writes a signed `appcast.xml` into `release/v<version>/`. The app only accepts a signed feed (`SURequireSignedFeed`). It stops if the app lacks the hardened runtime or holds your home folder path. Run it without `CODESIGN_IDENTITY`, so the release is ad hoc.
 3. Create a GitHub release tagged `v<version>` and upload both files. The app reads the feed from the latest release, so mark it as the latest and not as a pre-release.
 
 ## Architecture
