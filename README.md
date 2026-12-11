@@ -21,7 +21,7 @@ MacPad+ is a small, free app. It lives in the menu bar, the strip at the top of 
 | Slide up or down along the **left edge** | Screen brightness goes up or down |
 | Slide up or down along the **right edge** | Volume goes up or down |
 | Pull down from the **top edge** | The keyboard light turns on. The lower you pull, the brighter it gets |
-| Swipe left or right along the **bottom edge** | Previous or next song. On YouTube, back or forward 10 seconds |
+| Swipe left or right along the **bottom edge** | Previous or next song. On YouTube, back or forward 10, 15 or 30 seconds (you pick). Works only while something plays |
 | Double-tap the **bottom edge** | Play or pause |
 | Double-tap a **corner** | An action you pick, like Mute or Lock screen |
 
@@ -119,7 +119,8 @@ Hold Shift and Option while you slide to move in small steps.
 - Start the slide right at the very edge of the trackpad, with one finger.
 - Wait a second after typing. MacPad+ ignores the trackpad for a moment after each key press.
 - Click the menu bar icon and check that the switch at the top is on.
-- In Settings > Trackpad, check that **Require Fn or Option** is off. When it is on, every gesture needs that key held down.
+- In Settings > Trackpad, check that **Require a key** is off. When it is on, every gesture needs the key you picked held down.
+- A side slide must start inside the active area. In Settings > Trackpad, drag the blue handle on a side rail up to the top for the whole edge.
 
 **The keyboard light, Lock screen or Screenshot do nothing.**
 These need Accessibility. Open System Settings > Privacy & Security > Accessibility and check that MacPad+ is on. If it already looks on, select MacPad+, click the minus (−) button to remove it, then add it again with the plus (+) button.

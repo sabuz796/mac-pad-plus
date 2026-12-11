@@ -39,3 +39,25 @@ final class EdgeZoneTests: XCTestCase {
         XCTAssertEqual(lowerHalf.edge(at: CGPoint(x: 0.5, y: 0.02)), .bottom)
     }
 }
+
+final class ActiveHeightTests: XCTestCase {
+    func testAnyHeightLimitsSides() {
+        let zone = EdgeZone(width: 0.05, activeHeight: 0.6)
+        XCTAssertNil(zone.edge(at: CGPoint(x: 0.02, y: 0.65)))
+        XCTAssertEqual(zone.edge(at: CGPoint(x: 0.02, y: 0.55)), .left)
+        XCTAssertEqual(zone.edge(at: CGPoint(x: 0.98, y: 0.6)), .right)
+    }
+
+    func testSnapPullsToPresetsAndClamps() {
+        XCTAssertEqual(ActiveArea.snap(0.73), 0.75)
+        XCTAssertEqual(ActiveArea.snap(0.52), 0.5)
+        XCTAssertEqual(ActiveArea.snap(0.62), 0.62, accuracy: 0.0001)
+        XCTAssertEqual(ActiveArea.snap(0.05), ActiveArea.minimumHeight)
+        XCTAssertEqual(ActiveArea.snap(1.4), 1)
+    }
+
+    func testPresetForHeight() {
+        XCTAssertEqual(ActiveArea.preset(for: 0.5), .lowerHalf)
+        XCTAssertNil(ActiveArea.preset(for: 0.62))
+    }
+}

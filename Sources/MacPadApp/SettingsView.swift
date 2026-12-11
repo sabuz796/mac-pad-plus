@@ -202,9 +202,19 @@ struct SettingsView: View {
             gestureRow(
                 "playpause.fill",
                 "Bottom middle · Media",
-                detail: "Swipe for the next or previous track, or to skip 10 s on YouTube. Double-tap to play or pause.",
+                detail: "While something plays, swipe for the next or previous track, or to skip on YouTube. Double-tap to play or pause.",
                 isOn: $store.settings.mediaStripEnabled
             )
+            if store.settings.mediaStripEnabled {
+                LabeledContent("YouTube skip") {
+                    SegmentPicker(
+                        title: "YouTube skip",
+                        options: AppSettings.skipChoices,
+                        selection: $store.settings.skipSeconds,
+                        label: { "\($0) s" }
+                    )
+                }
+            }
         }
 
         Section {
@@ -213,11 +223,12 @@ struct SettingsView: View {
                     model: model,
                     settings: store.settings,
                     selection: $selection,
-                    cornerEditor: { AnyView(cornerEditor($0)) }
+                    cornerEditor: { AnyView(cornerEditor($0)) },
+                    activeHeight: $store.settings.activeHeight
                 )
                     .frame(width: 340, height: 210)
 
-                Text("Click an edge or a corner to change it.")
+                Text("Click an edge or a corner to change it. Drag a blue handle to set the active area.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -259,10 +270,18 @@ struct SettingsView: View {
                 }
             }
             toggleRow(
-                "Require Fn or Option",
-                detail: "Edges, corners and the strip work only while you hold Fn or Option.",
+                "Require a key",
+                detail: "Edges, corners and the strip work only while you hold the key you pick.",
                 isOn: $store.settings.requireModifier
             )
+            if store.settings.requireModifier {
+                Picker("Key to hold", selection: $store.settings.requiredKey) {
+                    ForEach(RequiredKey.allCases, id: \.self) { key in
+                        Text(key.displayName).tag(key)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
             toggleRow(
                 "Precise sliding",
                 detail: "Every slide moves in fine steps, so the slide must be longer.",
@@ -290,15 +309,33 @@ struct SettingsView: View {
                 isOn: $store.settings.swapSides
             )
 
-            LabeledContent("Active area") {
+            LabeledContent {
+                // The presets and the map handle edit one value. A dragged
+                // height in between selects no preset.
                 SegmentPicker(
                     title: "Active area",
-                    options: ActiveArea.allCases,
-                    selection: $store.settings.activeArea,
-                    label: { $0.displayName }
+                    options: ActiveArea.allCases.map { Optional($0) },
+                    selection: Binding(
+                        get: { ActiveArea.preset(for: store.settings.activeHeight) },
+                        set: { if let area = $0 { store.settings.activeHeight = area.maxY } }
+                    ),
+                    label: { $0?.displayName ?? "" }
                 )
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Active area")
+                    Text(activeAreaText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
             }
         }
+    }
+
+    private var activeAreaText: String {
+        let percent = Int((store.settings.activeHeight * 100).rounded())
+        return percent >= 100 ? "Whole side edges" : "Lower \(percent)% of the side edges"
     }
 
     /// The popover from a corner dot: every action in one list, then what the picked one needs.

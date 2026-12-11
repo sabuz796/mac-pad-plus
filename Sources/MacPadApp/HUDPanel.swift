@@ -9,6 +9,10 @@ final class HUDView: NSView {
     private let labelView = NSTextField(labelWithString: "")
     private let valueView = NSTextField(labelWithString: "")
     private var segmentLayers: [CALayer] = []
+    // One fill per segment. The segment at the level fills part-way, so the
+    // bar glides with the finger instead of jumping a whole segment.
+    private var fillLayers: [CALayer] = []
+    private var fraction: [CGFloat] = []
     private let segmentCount = 16
     /// A tall HUD for the side edges: icon on top, level bottom to top.
     var vertical = false {
@@ -57,9 +61,15 @@ final class HUDView: NSView {
         for _ in 0..<segmentCount {
             let layer = CALayer()
             layer.cornerRadius = 2
+            layer.masksToBounds = true
+            layer.backgroundColor = NSColor.white.withAlphaComponent(0.18).cgColor
+            let fill = CALayer()
+            layer.addSublayer(fill)
             segmentsView.layer?.addSublayer(layer)
             segmentLayers.append(layer)
+            fillLayers.append(fill)
         }
+        fraction = Array(repeating: 0, count: segmentCount)
 
         update(level: 0, symbol: "sun.max.fill")
     }
@@ -117,6 +127,7 @@ final class HUDView: NSView {
                 height: height
             )
         }
+        layoutFills()
     }
 
     private func layoutVertical() {
@@ -144,6 +155,19 @@ final class HUDView: NSView {
                 height: segmentHeight
             )
         }
+        layoutFills()
+    }
+
+    private func layoutFills() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (index, fill) in fillLayers.enumerated() {
+            let size = segmentLayers[index].bounds.size
+            fill.frame = vertical
+                ? CGRect(x: 0, y: 0, width: size.width, height: size.height * fraction[index])
+                : CGRect(x: 0, y: 0, width: size.width * fraction[index], height: size.height)
+        }
+        CATransaction.commit()
     }
 
     func update(level: Float, symbol: String) {
@@ -153,7 +177,7 @@ final class HUDView: NSView {
         iconView.contentTintColor = symbol == "sun.max.fill" ? NSColor.systemYellow : .white
 
         let filledColor = symbol == "sun.max.fill" ? NSColor.systemYellow : NSColor.white
-        let filled = min(max(Int((level * Float(segmentCount)).rounded()), 0), segmentCount)
+        let exact = CGFloat(min(max(level, 0), 1)) * CGFloat(segmentCount)
 
         valueView.stringValue = "\(Int((level * 100).rounded()))%"
         valueView.textColor = filledColor
@@ -161,11 +185,11 @@ final class HUDView: NSView {
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for (index, layer) in segmentLayers.enumerated() {
-            layer.backgroundColor = index < filled
-                ? filledColor.withAlphaComponent(0.95).cgColor
-                : NSColor.white.withAlphaComponent(0.18).cgColor
+        for (index, fill) in fillLayers.enumerated() {
+            fraction[index] = min(max(exact - CGFloat(index), 0), 1)
+            fill.backgroundColor = filledColor.withAlphaComponent(0.95).cgColor
         }
+        layoutFills()
         CATransaction.commit()
     }
 

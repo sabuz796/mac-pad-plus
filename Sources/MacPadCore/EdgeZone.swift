@@ -38,6 +38,24 @@ public enum ActiveArea: String, CaseIterable, Codable, Hashable, Sendable {
         }
     }
 
+    /// The lowest active height the map handle allows; below it a side slide has no room.
+    public static let minimumHeight: Float = 0.2
+
+    /// The preset this height matches, or nil for a height dragged on the map.
+    public static func preset(for height: Float) -> ActiveArea? {
+        allCases.first { abs($0.maxY - height) < 0.005 }
+    }
+
+    /// Clamps a dragged height and pulls it onto a preset within 3%, so the
+    /// presets are easy to hit with the handle.
+    public static func snap(_ height: Float) -> Float {
+        let clamped = min(max(height, minimumHeight), 1)
+        if let near = allCases.first(where: { abs($0.maxY - clamped) < 0.03 }) {
+            return near.maxY
+        }
+        return (clamped * 100).rounded() / 100
+    }
+
     public var displayName: String {
         switch self {
         case .full: return "Full edge"
@@ -50,23 +68,28 @@ public enum ActiveArea: String, CaseIterable, Codable, Hashable, Sendable {
 
 public struct EdgeZone: Equatable, Sendable {
     public var width: Float
-    public var activeArea: ActiveArea
+    /// Share of each side edge, from the bottom, where a slide can start.
+    public var activeHeight: Float
     public var cornerSize: Float
 
-    public init(width: Float = 0.05, activeArea: ActiveArea = .full, cornerSize: Float = 0.08) {
+    public init(width: Float = 0.05, activeHeight: Float = 1, cornerSize: Float = 0.08) {
         self.width = width
-        self.activeArea = activeArea
+        self.activeHeight = activeHeight
         self.cornerSize = cornerSize
+    }
+
+    public init(width: Float = 0.05, activeArea: ActiveArea, cornerSize: Float = 0.08) {
+        self.init(width: width, activeHeight: activeArea.maxY, cornerSize: cornerSize)
     }
 
     public func edge(at point: CGPoint) -> Edge? {
         let x = Float(point.x)
         let y = Float(point.y)
 
-        if x <= width, y <= activeArea.maxY {
+        if x <= width, y <= activeHeight {
             return .left
         }
-        if x >= 1 - width, y <= activeArea.maxY {
+        if x >= 1 - width, y <= activeHeight {
             return .right
         }
         if y >= 1 - width {

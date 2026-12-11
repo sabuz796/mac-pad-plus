@@ -15,6 +15,7 @@ final class GestureController {
     private let brightness = BrightnessService()
     private let volume = VolumeService()
     private let media = MediaService()
+    private let nowPlaying = NowPlayingService()
     private let browserSkip = BrowserSkipService()
     private let audioRouting = AudioRoutingService.shared
     private let keyboard = KeyboardBacklightService()
@@ -27,6 +28,9 @@ final class GestureController {
     // Each illumination key press moves the backlight one of 16 steps. This
     // is a hardware step count, not the HUD and haptic segment count.
     private let keyboardSteps = 16
+    // Levels are set in steps this fine, so a slide reads as one glide. The
+    // haptic detents stay at the mapper's 16 segments.
+    private let smoothSteps = 256
     private let queue = DispatchQueue(label: "app.macpad.gesture", qos: .userInteractive)
 
     private let lock = NSLock()
@@ -144,8 +148,7 @@ final class GestureController {
 
         let flags = CGEventSource.flagsState(.combinedSessionState)
         if settings.requireModifier,
-           !flags.contains(.maskSecondaryFn),
-           !flags.contains(.maskAlternate) {
+           !settings.requiredKey.isHeld(flags: flags.rawValue) {
             // Releasing the key mid-slide drops every later frame, the lift
             // too, so end the slide now instead of leaving the pointer frozen.
             if gestureActive {
@@ -172,7 +175,7 @@ final class GestureController {
         }
 
         let fine = flags.contains(.maskShift) && flags.contains(.maskAlternate)
-        let zone = EdgeZone(width: settings.edgeWidth, activeArea: settings.activeArea)
+        let zone = EdgeZone(width: settings.edgeWidth, activeHeight: settings.activeHeight)
         let events = engine.process(frame: frame, fine: fine, edges: zone)
 
         for event in events {
@@ -207,6 +210,9 @@ final class GestureController {
                 if target == .keyboard {
                     keyboardStep = Int((startValue * Float(keyboardSteps)).rounded())
                     keyboardPickedUp = false
+                    // The level follows only once the finger reaches it, so
+                    // show where it is now: the HUD is the target to pull to.
+                    showKeyboardHUD(startValue, settings: settings)
                 }
                 if settings.cursorFreeze {
                     freezeCursor()
@@ -226,8 +232,7 @@ final class GestureController {
             }
             // Trackpad y grows upward. A positive delta increases the level.
             let value = mapper.value(start: startValue, delta: delta, fine: isFine)
-            let steps = isFine ? 64 : 16
-            let systemValue = mapper.quantized(value, steps: steps)
+            let systemValue = mapper.quantized(value, steps: smoothSteps)
 
             if abs(systemValue - lastSystemValue) > 0.0001 {
                 lastSystemValue = systemValue
@@ -284,25 +289,13 @@ final class GestureController {
                 guard let self else { return }
                 // Lights the bottom bar and the onboarding check.
                 self.model.lastGestureEdge = .bottom
-                // YouTube in a browser seeks 10 s; anything else changes track.
-                let skipped = self.browserSkip.skip(forward: forward)
-                if settings.hudEnabled {
-                    let symbol: String
-                    let text: String
-                    if skipped {
-                        symbol = forward ? "goforward.10" : "gobackward.10"
-                        text = forward ? "+10 s" : "−10 s"
-                    } else {
-                        symbol = forward ? "forward.end.fill" : "backward.end.fill"
-                        text = forward ? "Next" : "Previous"
+                self.nowPlaying.check { playing in
+                    guard playing else {
+                        // Shown with the HUD off too: it is the only sign the swipe was read.
+                        self.showNotSetUp("No media playing", settings)
+                        return
                     }
-                    self.hud.showMessage(symbol: symbol, text: text, duration: settings.hudDuration)
-                }
-                guard !skipped else { return }
-                if forward {
-                    self.media.next()
-                } else {
-                    self.media.previous()
+                    self.swipeMedia(forward: forward, settings: settings)
                 }
             }
 
@@ -320,6 +313,31 @@ final class GestureController {
                 }
                 self.media.playPause()
             }
+        }
+    }
+
+    /// YouTube in the front browser seeks the chosen seconds; anything else changes track.
+    private func swipeMedia(forward: Bool, settings: AppSettings) {
+        let seconds = settings.skipSeconds
+        let skipped = browserSkip.skip(forward: forward, seconds: seconds)
+        if settings.hudEnabled {
+            let symbol: String
+            let text: String
+            if skipped {
+                // SF Symbols has 10, 15 and 30 s variants.
+                symbol = forward ? "goforward.\(seconds)" : "gobackward.\(seconds)"
+                text = forward ? "+\(seconds) s" : "−\(seconds) s"
+            } else {
+                symbol = forward ? "forward.end.fill" : "backward.end.fill"
+                text = forward ? "Next" : "Previous"
+            }
+            hud.showMessage(symbol: symbol, text: text, duration: settings.hudDuration)
+        }
+        guard !skipped else { return }
+        if forward {
+            media.next()
+        } else {
+            media.previous()
         }
     }
 
@@ -580,31 +598,40 @@ final class GestureController {
         let step = Int((mapper.quantized(value, steps: keyboardSteps) * Float(keyboardSteps)).rounded())
         keyboardPickedUp = mapper.keyboardFollows(step: step, currentStep: keyboardStep, pickedUp: keyboardPickedUp)
         guard keyboardPickedUp else { return }
-        if step != keyboardStep {
+        let smooth = mapper.quantized(value, steps: smoothSteps)
+        guard abs(smooth - lastSystemValue) > 0.0001 else { return }
+        lastSystemValue = smooth
+
+        // The setter glides. The illumination keys move in 16 steps and stay
+        // as the fallback for when macOS has turned the light off.
+        if !keyboard.set(smooth), step != keyboardStep {
             let moves = step - keyboardStep
             for _ in 0..<abs(moves) {
                 keyboard.step(up: moves > 0)
             }
-            keyboardStep = step
         }
+        keyboardStep = step
+        showKeyboardHUD(smooth, settings: settings)
 
         let segment = mapper.segment(value)
         if segment != lastSegment {
             lastSegment = segment
             let atLimit = segment == 0 || segment == mapper.segments
-            if settings.hudEnabled {
-                DispatchQueue.main.async { [weak self] in
-                    self?.hud.show(
-                        level: value,
-                        symbol: "keyboard.fill",
-                        duration: settings.hudDuration,
-                        placement: settings.hudPosition.placement(for: .top)
-                    )
-                }
-            }
             DispatchQueue.main.async { [weak self] in
                 self?.haptics.tick(strength: settings.haptics, atLimit: atLimit)
             }
+        }
+    }
+
+    private func showKeyboardHUD(_ level: Float, settings: AppSettings) {
+        guard settings.hudEnabled else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.hud.show(
+                level: level,
+                symbol: "keyboard.fill",
+                duration: settings.hudDuration,
+                placement: settings.hudPosition.placement(for: .top)
+            )
         }
     }
 

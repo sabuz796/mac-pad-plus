@@ -126,6 +126,43 @@ public enum CornerAction: String, CaseIterable, Codable, Hashable, Sendable {
     }
 }
 
+/// The key that must be held while Require a key is on.
+public enum RequiredKey: String, CaseIterable, Codable, Hashable, Sendable {
+    case fnOrOption
+    case fn
+    case option
+    case control
+    case command
+    case shift
+
+    public var displayName: String {
+        switch self {
+        case .fnOrOption: return "Fn or Option"
+        case .fn: return "Fn"
+        case .option: return "Option"
+        case .control: return "Control"
+        case .command: return "Command"
+        case .shift: return "Shift"
+        }
+    }
+
+    /// `flags` is a CGEventFlags raw value; MacPadCore has no CoreGraphics event import.
+    public func isHeld(flags: UInt64) -> Bool {
+        let shift: UInt64 = 1 << 17, control: UInt64 = 1 << 18, option: UInt64 = 1 << 19
+        let command: UInt64 = 1 << 20, fn: UInt64 = 1 << 23
+        let mask: UInt64
+        switch self {
+        case .fnOrOption: mask = fn | option
+        case .fn: mask = fn
+        case .option: mask = option
+        case .control: mask = control
+        case .command: mask = command
+        case .shift: mask = shift
+        }
+        return flags & mask != 0
+    }
+}
+
 /// The one rule for a key combo, shared by the recorder and the sender:
 /// settings.json can be edited outside the app, so the sender checks it again.
 public enum KeyComboRule {
@@ -145,9 +182,11 @@ public enum KeyComboRule {
 
 public struct AppSettings: Codable, Equatable, Sendable {
     public var edgeWidth: Float
-    public var activeArea: ActiveArea
+    /// Share of the side edges, from the bottom, where a slide can start.
+    public var activeHeight: Float
     public var swapSides: Bool
     public var requireModifier: Bool
+    public var requiredKey: RequiredKey
     public var cursorFreeze: Bool
     public var preciseSliding: Bool
     public var keyboardEdgeEnabled: Bool
@@ -157,6 +196,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var hudPosition: HUDPosition
     public var muteBuzz: Bool
     public var mediaStripEnabled: Bool
+    /// How far a bottom swipe seeks on YouTube: one of `skipChoices`.
+    public var skipSeconds: Int
     public var cornerActions: [String: CornerAction]
     public var shortcutName: String
     /// The app the Open app corner opens, as a file path.
@@ -166,11 +207,14 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var launchAtLogin: Bool
     public var hasCompletedOnboarding: Bool
 
+    public static let skipChoices = [10, 15, 30]
+
     public init() {
         edgeWidth = 0.05
-        activeArea = .full
+        activeHeight = 1
         swapSides = false
         requireModifier = false
+        requiredKey = .fnOrOption
         cursorFreeze = true
         preciseSliding = false
         keyboardEdgeEnabled = true
@@ -180,6 +224,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         hudPosition = .bottom
         muteBuzz = true
         mediaStripEnabled = true
+        skipSeconds = 10
         cornerActions = ["topRight": .mute]
         shortcutName = ""
         appPath = ""
@@ -191,9 +236,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case edgeWidth
-        case activeArea
+        case activeHeight
         case swapSides
         case requireModifier
+        case requiredKey
         case cursorFreeze
         case preciseSliding
         case keyboardEdgeEnabled
@@ -203,6 +249,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case hudPosition
         case muteBuzz
         case mediaStripEnabled
+        case skipSeconds
         case cornerActions
         case shortcutName
         case appPath
@@ -212,13 +259,24 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case hasCompletedOnboarding
     }
 
+    /// Keys older builds wrote; read once so their choice carries over.
+    private enum LegacyKeys: String, CodingKey {
+        case activeArea
+    }
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = AppSettings()
         edgeWidth = try container.decodeIfPresent(Float.self, forKey: .edgeWidth) ?? defaults.edgeWidth
-        activeArea = try container.decodeIfPresent(ActiveArea.self, forKey: .activeArea) ?? defaults.activeArea
+        // settings.json can be edited by hand, so the height is clamped.
+        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+        let oldArea = try legacy.decodeIfPresent(String.self, forKey: .activeArea).flatMap(ActiveArea.init(rawValue:))
+        let height = try container.decodeIfPresent(Float.self, forKey: .activeHeight) ?? oldArea?.maxY ?? defaults.activeHeight
+        activeHeight = min(max(height, ActiveArea.minimumHeight), 1)
         swapSides = try container.decodeIfPresent(Bool.self, forKey: .swapSides) ?? defaults.swapSides
         requireModifier = try container.decodeIfPresent(Bool.self, forKey: .requireModifier) ?? defaults.requireModifier
+        requiredKey = try container.decodeIfPresent(String.self, forKey: .requiredKey)
+            .flatMap(RequiredKey.init(rawValue:)) ?? defaults.requiredKey
         cursorFreeze = try container.decodeIfPresent(Bool.self, forKey: .cursorFreeze) ?? defaults.cursorFreeze
         preciseSliding = try container.decodeIfPresent(Bool.self, forKey: .preciseSliding) ?? defaults.preciseSliding
         keyboardEdgeEnabled = try container.decodeIfPresent(Bool.self, forKey: .keyboardEdgeEnabled) ?? defaults.keyboardEdgeEnabled
@@ -230,6 +288,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
             .flatMap(HUDPosition.init(rawValue:)) ?? defaults.hudPosition
         muteBuzz = try container.decodeIfPresent(Bool.self, forKey: .muteBuzz) ?? defaults.muteBuzz
         mediaStripEnabled = try container.decodeIfPresent(Bool.self, forKey: .mediaStripEnabled) ?? defaults.mediaStripEnabled
+        skipSeconds = try container.decodeIfPresent(Int.self, forKey: .skipSeconds)
+            .flatMap { Self.skipChoices.contains($0) ? $0 : nil } ?? defaults.skipSeconds
         // An action this build does not know (from a newer or older build) is
         // dropped alone, so it cannot reset every other setting.
         cornerActions = try container.decodeIfPresent([String: String].self, forKey: .cornerActions)?

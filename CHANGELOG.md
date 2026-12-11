@@ -2,6 +2,22 @@
 
 All notable changes to MacPad+ are listed here.
 
+## [Unreleased]
+
+### Added
+- Drag the blue handle on a side rail of the Trackpad map to set the active area to any height. It snaps to the Full, 3/4, 1/2 and 1/4 presets. The map in the panel, in onboarding and in Settings shows the part that does nothing as a dashed outline.
+- Pick how far a bottom swipe skips on YouTube: 10 s (the default), 15 s or 30 s.
+- Require a key: pick which key to hold, Fn or Option (the default), Fn, Option, Control, Command or Shift. It stays off by default.
+
+### Changed
+- Brightness, volume and keyboard light slides move in fine steps, so a slide glides instead of jumping 16 levels. The haptic ticks stay at 16.
+- The HUD level bar fills part of a segment, so it follows your finger.
+- The keyboard light HUD shows the current level as soon as you touch the top edge.
+- A bottom swipe works only while something plays. Otherwise the HUD says "No media playing". Double-tap to play or pause still works anytime.
+
+### Fixed
+- The keyboard light slide uses the backlight setter, so it moves at once and smoothly. It falls back to the illumination keys when macOS has turned the light off.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

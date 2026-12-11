@@ -2,18 +2,20 @@ import AppKit
 import ApplicationServices
 import MacPadCore
 
-/// Skips 10 s in YouTube by sending YouTube's own seek key (L or J) to the
-/// browser in front when it shows YouTube. A browser in the background never
+/// Skips 10, 15 or 30 s in YouTube by sending YouTube's own seek keys
+/// (L and J for 10 s, the arrows for 5 s) to the browser in front when it shows YouTube. A browser in the background never
 /// takes the swipe, so the music app still gets it. Browsers ignore the
 /// MediaRemote skip commands.
 final class BrowserSkipService {
     private let browsers = ["org.mozilla.firefox", "com.apple.Safari", "com.google.Chrome", "com.brave.Browser"]
     private let forwardKey: CGKeyCode = 0x25 // L
     private let backKey: CGKeyCode = 0x26 // J
+    private let rightArrow: CGKeyCode = 0x7C
+    private let leftArrow: CGKeyCode = 0x7B
 
     /// Returns false when the front app is not a browser showing YouTube or
     /// Accessibility is off, so the caller can change track instead.
-    func skip(forward: Bool) -> Bool {
+    func skip(forward: Bool, seconds: Int) -> Bool {
         guard AXIsProcessTrusted(),
               let app = NSWorkspace.shared.frontmostApplication,
               let bundleID = app.bundleIdentifier,
@@ -29,7 +31,13 @@ final class BrowserSkipService {
         ) else {
             return false
         }
-        post(key: forward ? forwardKey : backKey, to: app.processIdentifier)
+        let presses = YouTubeTarget.seekPresses(seconds: seconds)
+        for _ in 0..<presses.tens {
+            post(key: forward ? forwardKey : backKey, to: app.processIdentifier)
+        }
+        for _ in 0..<presses.fives {
+            post(key: forward ? rightArrow : leftArrow, to: app.processIdentifier)
+        }
         return true
     }
 
@@ -56,7 +64,7 @@ final class BrowserSkipService {
             guard let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down) else {
                 continue
             }
-            // A held Fn or Option (Require Fn or Option) must not turn L into another shortcut.
+            // A held required key (Require a key) must not turn L into another shortcut.
             event.flags = []
             event.postToPid(pid)
         }

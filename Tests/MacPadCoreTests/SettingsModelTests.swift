@@ -146,3 +146,55 @@ final class HUDPositionTests: XCTestCase {
         XCTAssertEqual(HUDPosition.besideEdge.placement(for: nil), .bottom)
     }
 }
+
+final class NewSettingsTests: XCTestCase {
+    private func decode(_ json: String) throws -> AppSettings {
+        try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+    }
+
+    func testOldActiveAreaBecomesHeight() throws {
+        XCTAssertEqual(try decode(#"{"activeArea":"lowerHalf"}"#).activeHeight, 0.5)
+        XCTAssertEqual(try decode("{}").activeHeight, 1)
+    }
+
+    func testHeightFromFileIsClamped() throws {
+        XCTAssertEqual(try decode(#"{"activeHeight":0.01}"#).activeHeight, ActiveArea.minimumHeight)
+        XCTAssertEqual(try decode(#"{"activeHeight":7}"#).activeHeight, 1)
+    }
+
+    func testSkipSecondsAcceptsOnlyOffered() throws {
+        XCTAssertEqual(try decode("{}").skipSeconds, 10)
+        XCTAssertEqual(try decode(#"{"skipSeconds":30}"#).skipSeconds, 30)
+        XCTAssertEqual(try decode(#"{"skipSeconds":12}"#).skipSeconds, 10)
+    }
+
+    func testRequiredKeyDefaultsAndFallsBack() throws {
+        XCTAssertEqual(try decode("{}").requiredKey, .fnOrOption)
+        XCTAssertEqual(try decode(#"{"requiredKey":"control"}"#).requiredKey, .control)
+        XCTAssertEqual(try decode(#"{"requiredKey":"hyper"}"#).requiredKey, .fnOrOption)
+        XCTAssertFalse(try decode("{}").requireModifier)
+    }
+
+    func testNewFieldsRoundTrip() throws {
+        var settings = AppSettings()
+        settings.activeHeight = 0.62
+        settings.skipSeconds = 15
+        settings.requiredKey = .command
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        XCTAssertEqual(decoded, settings)
+    }
+
+    func testRequiredKeyReadsFlags() {
+        // CGEventFlags raw values.
+        let shift: UInt64 = 1 << 17, control: UInt64 = 1 << 18, option: UInt64 = 1 << 19
+        let command: UInt64 = 1 << 20, fn: UInt64 = 1 << 23
+        XCTAssertTrue(RequiredKey.fnOrOption.isHeld(flags: option))
+        XCTAssertTrue(RequiredKey.fnOrOption.isHeld(flags: fn))
+        XCTAssertFalse(RequiredKey.fnOrOption.isHeld(flags: control))
+        XCTAssertTrue(RequiredKey.control.isHeld(flags: control | shift))
+        XCTAssertFalse(RequiredKey.command.isHeld(flags: option))
+        XCTAssertTrue(RequiredKey.command.isHeld(flags: command))
+        XCTAssertTrue(RequiredKey.shift.isHeld(flags: shift))
+        XCTAssertFalse(RequiredKey.fn.isHeld(flags: 0))
+    }
+}

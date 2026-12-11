@@ -16,10 +16,13 @@ struct LiveTrackpadView: View {
     var selection: Binding<PadPart?>?
     /// Settings for a corner, shown in a popover from its dot.
     var cornerEditor: ((Corner) -> AnyView)?
+    /// With a binding, a handle on each side rail drags the active area.
+    var activeHeight: Binding<Float>?
 
     @State private var openCorner: Corner?
     @State private var liveEdge: MacPadCore.Edge?
     @State private var flashCount = 0
+    @State private var dragging = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let yellow = Color(nsColor: .systemYellow)
@@ -44,6 +47,10 @@ struct LiveTrackpadView: View {
 
                 sideRail(.left, size: size)
                 sideRail(.right, size: size)
+                if activeHeight != nil {
+                    areaHandle(.left, size: size)
+                    areaHandle(.right, size: size)
+                }
 
                 // A bar shows while off too, dimmed, so the gesture is never
                 // hidden. A Mac with no keyboard light has no top bar.
@@ -61,6 +68,7 @@ struct LiveTrackpadView: View {
                 }
             }
         }
+        .coordinateSpace(name: "pad")
         .aspectRatio(1.62, contentMode: .fit)
         .accessibilityElement(children: isEditing ? .contain : .ignore)
         .accessibilityLabel("Trackpad map")
@@ -84,12 +92,22 @@ struct LiveTrackpadView: View {
 
         return pick(.edge(edge), label: "\(edge == .left ? "Left" : "Right") edge, \(isBrightness ? "brightness" : "volume")") {
             ZStack(alignment: .bottom) {
+                // The part above the active area is drawn faint and dashed:
+                // a finger that lands there moves the pointer, not the level.
                 Capsule().fill(Color.primary.opacity(0.12))
+                    .frame(height: height * activeShare)
                 Capsule().fill(tint)
                     .frame(height: value <= 0 ? 0 : max(9, height * CGFloat(min(value, 1))))
             }
             .frame(width: width, height: height)
+            .overlay(alignment: .top) {
+                Capsule()
+                    .strokeBorder(Color.primary.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                    .frame(height: height * (1 - activeShare))
+                    .opacity(activeShare < 0.995 ? 1 : 0)
+            }
             .animation(reduceMotion ? nil : Motion.glide, value: value)
+            .animation(reduceMotion || dragging ? nil : Motion.glide, value: activeShare)
             // Both rails share one inspector, so both show as selected.
             .overlay(ring(on: isSelected(.edge(.left)) || isSelected(.edge(.right)), radius: width / 2 + 3))
             .shadow(color: Color.accentColor.opacity(live ? 0.9 : 0), radius: 6)
@@ -162,6 +180,57 @@ struct LiveTrackpadView: View {
             cornerEditor?(corner)
         }
         .position(x: x, y: y)
+    }
+
+    private var activeShare: CGFloat {
+        CGFloat(activeHeight?.wrappedValue ?? settings.activeHeight)
+    }
+
+    /// The top of the active area, dragged up and down the rail. It snaps to
+    /// the presets, and the arrow keys move it in 5% steps.
+    private func areaHandle(_ edge: MacPadCore.Edge, size: CGSize) -> some View {
+        let height = size.height - 80
+        let railTop: CGFloat = 40
+        let x = edge == .left ? 13.5 : size.width - 13.5
+        let y = railTop + height * (1 - activeShare)
+        let percent = Int((activeShare * 100).rounded())
+
+        return Capsule()
+            .fill(Color.accentColor)
+            .frame(width: 20, height: 7)
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.9), lineWidth: 1))
+            .scaleEffect(dragging ? 1.2 : 1)
+            .frame(width: 34, height: 22)
+            .contentShape(Rectangle())
+            .position(x: x, y: y)
+            .animation(reduceMotion || dragging ? nil : Motion.glide, value: activeShare)
+            .gesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .named("pad"))
+                    .onChanged { drag in
+                        if !dragging {
+                            withAnimation(reduceMotion ? nil : Motion.knob) { dragging = true }
+                        }
+                        let share = 1 - (drag.location.y - railTop) / height
+                        activeHeight?.wrappedValue = ActiveArea.snap(Float(share))
+                    }
+                    .onEnded { _ in
+                        withAnimation(reduceMotion ? nil : Motion.knob) { dragging = false }
+                    }
+            )
+            .onHover { inside in
+                // set, not push: a view that leaves while hovered never pops.
+                (inside ? NSCursor.resizeUpDown : NSCursor.arrow).set()
+            }
+            .help("Drag to set where a side slide can start")
+            .accessibilityElement()
+            .accessibilityLabel("Active area, \(edge == .left ? "left" : "right") edge")
+            .accessibilityValue(percent >= 100 ? "Full edge" : "Lower \(percent) percent")
+            .accessibilityAdjustableAction { direction in
+                let step: Float = direction == .increment ? 0.05 : -0.05
+                if let binding = activeHeight {
+                    binding.wrappedValue = ActiveArea.snap(binding.wrappedValue + step)
+                }
+            }
     }
 
     private func readout(isBrightness: Bool) -> some View {

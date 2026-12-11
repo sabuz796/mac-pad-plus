@@ -19,4 +19,10 @@ public enum YouTubeTarget {
         }
         return true
     }
+
+    /// YouTube's keys seek 10 s (L, J) and 5 s (arrows), so a skip amount is
+    /// sent as presses of each: 15 s is one 10 and one 5.
+    public static func seekPresses(seconds: Int) -> (tens: Int, fives: Int) {
+        (seconds / 10, (seconds % 10) / 5)
+    }
 }

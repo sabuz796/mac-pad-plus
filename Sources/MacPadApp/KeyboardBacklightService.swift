@@ -4,15 +4,21 @@ import ObjectiveC
 
 /// Keyboard backlight control.
 ///
-/// Reading uses `CoreBrightness` `KeyboardBrightnessClient`. Writing posts the
-/// system illumination keys, because the private setter is ignored while the
-/// backlight is suppressed.
+/// Reading and smooth writing use `CoreBrightness` `KeyboardBrightnessClient`.
+/// The private setter is ignored while the backlight is suppressed, so the
+/// system illumination keys stay as the fallback.
 final class KeyboardBacklightService {
     private typealias GetBrightness = @convention(c) (AnyObject, Selector, UInt32) -> Float
+    private typealias SetBrightness = @convention(c) (AnyObject, Selector, Float, UInt32) -> Bool
+    private typealias GetFlag = @convention(c) (AnyObject, Selector, UInt32) -> Bool
 
     private let client: NSObject?
     private let keyboardID: UInt32
     private let getBrightness: GetBrightness?
+    private let setBrightness: SetBrightness?
+    private let isSuppressed: GetFlag?
+    private let setSelector = NSSelectorFromString("setBrightness:forKeyboard:")
+    private let suppressedSelector = NSSelectorFromString("isBacklightSuppressedOnKeyboard:")
     private let getSelector = NSSelectorFromString("brightnessForKeyboard:")
     private let idsSelector = NSSelectorFromString("copyKeyboardBacklightIDs")
 
@@ -25,6 +31,8 @@ final class KeyboardBacklightService {
             client = nil
             keyboardID = 0
             getBrightness = nil
+            setBrightness = nil
+            isSuppressed = nil
             return
         }
 
@@ -34,6 +42,8 @@ final class KeyboardBacklightService {
             client = nil
             keyboardID = 0
             getBrightness = nil
+            setBrightness = nil
+            isSuppressed = nil
             return
         }
         client = object
@@ -42,6 +52,13 @@ final class KeyboardBacklightService {
         keyboardID = ids.first?.uint32Value ?? 0
         getBrightness = class_getMethodImplementation(cls, getSelector)
             .map { unsafeBitCast($0, to: GetBrightness.self) }
+        // A missing selector would crash the call, so each is checked first.
+        setBrightness = object.responds(to: setSelector)
+            ? class_getMethodImplementation(cls, setSelector).map { unsafeBitCast($0, to: SetBrightness.self) }
+            : nil
+        isSuppressed = object.responds(to: suppressedSelector)
+            ? class_getMethodImplementation(cls, suppressedSelector).map { unsafeBitCast($0, to: GetFlag.self) }
+            : nil
     }
 
     var isAvailable: Bool {
@@ -51,6 +68,16 @@ final class KeyboardBacklightService {
     func current() -> Float {
         guard let client, let getBrightness else { return 0 }
         return getBrightness(client, getSelector, keyboardID)
+    }
+
+    /// Sets any level at once. Returns false when the setter is missing or the
+    /// light is suppressed, so the caller can post keys instead.
+    func set(_ value: Float) -> Bool {
+        guard let client, let setBrightness else { return false }
+        if let isSuppressed, isSuppressed(client, suppressedSelector, keyboardID) {
+            return false
+        }
+        return setBrightness(client, setSelector, min(max(value, 0), 1), keyboardID)
     }
 
     func step(up: Bool) {

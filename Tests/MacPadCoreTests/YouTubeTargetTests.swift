@@ -29,3 +29,14 @@ final class YouTubeTargetTests: XCTestCase {
         }
     }
 }
+
+final class YouTubeSeekTests: XCTestCase {
+    func testSeekPressesMakeTheAmount() {
+        XCTAssertEqual(YouTubeTarget.seekPresses(seconds: 10).tens, 1)
+        XCTAssertEqual(YouTubeTarget.seekPresses(seconds: 10).fives, 0)
+        XCTAssertEqual(YouTubeTarget.seekPresses(seconds: 15).tens, 1)
+        XCTAssertEqual(YouTubeTarget.seekPresses(seconds: 15).fives, 1)
+        XCTAssertEqual(YouTubeTarget.seekPresses(seconds: 30).tens, 3)
+        XCTAssertEqual(YouTubeTarget.seekPresses(seconds: 30).fives, 0)
+    }
+}
