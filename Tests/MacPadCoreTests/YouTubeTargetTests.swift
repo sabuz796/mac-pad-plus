@@ -33,6 +33,22 @@ final class YouTubeTargetTests: XCTestCase {
         XCTAssertFalse(YouTubeTarget.cannotSkip(windowTitle: "Facebook", browser: "org.mozilla.firefox", soundSources: []))
     }
 
+    func testPlayPauseGoesToTheTabInFront() {
+        XCTAssertEqual(YouTubeTarget.playPauseKey(windowTitle: "Lofi beats - YouTube — Mozilla Firefox", focusedRole: "AXWebArea"), .k)
+        XCTAssertEqual(YouTubeTarget.playPauseKey(windowTitle: "Facebook — Mozilla Firefox", focusedRole: "AXWebArea"), .space)
+    }
+
+    func testPlayPauseElsewhereUsesTheSystemCommand() {
+        XCTAssertNil(YouTubeTarget.playPauseKey(windowTitle: "Spotify – Web Player", focusedRole: "AXWebArea"))
+        XCTAssertNil(YouTubeTarget.playPauseKey(windowTitle: "Song - YouTube Music", focusedRole: "AXWebArea"))
+        XCTAssertNil(YouTubeTarget.playPauseKey(windowTitle: nil, focusedRole: nil))
+    }
+
+    func testPlayPauseKeyNeverTypesIntoAField() {
+        XCTAssertNil(YouTubeTarget.playPauseKey(windowTitle: "Lofi beats - YouTube", focusedRole: "AXTextArea"))
+        XCTAssertNil(YouTubeTarget.playPauseKey(windowTitle: "Facebook", focusedRole: "AXTextField"))
+    }
+
     func testYouTubeMusicIsRejected() {
         // YouTube Music has no J/L seek keys, so the letter would do nothing useful.
         XCTAssertFalse(YouTubeTarget.accepts(windowTitle: "Song - YouTube Music", focusedRole: "AXWebArea"))

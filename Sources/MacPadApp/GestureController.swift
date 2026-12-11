@@ -326,7 +326,9 @@ final class GestureController {
                         duration: settings.hudDuration
                     )
                 }
-                self.media.playPause()
+                if !self.browserSkip.playPause() {
+                    self.media.playPause()
+                }
             }
         }
     }

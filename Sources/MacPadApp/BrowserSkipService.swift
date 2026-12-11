@@ -12,6 +12,8 @@ final class BrowserSkipService {
     private let backKey: CGKeyCode = 0x26 // J
     private let rightArrow: CGKeyCode = 0x7C
     private let leftArrow: CGKeyCode = 0x7B
+    private let kKey: CGKeyCode = 0x28
+    private let spaceKey: CGKeyCode = 0x31
 
     /// Returns false when the front app is not a browser showing YouTube or
     /// Accessibility is off, so the caller can change track instead.
@@ -38,6 +40,27 @@ final class BrowserSkipService {
         for _ in 0..<presses.fives {
             post(key: forward ? rightArrow : leftArrow, to: app.processIdentifier)
         }
+        return true
+    }
+
+    /// Toggles the video in the browser tab in front, when it is YouTube or
+    /// Facebook. Returns false otherwise, so the caller sends the system command.
+    func playPause() -> Bool {
+        guard AXIsProcessTrusted(),
+              let app = NSWorkspace.shared.frontmostApplication,
+              let bundleID = app.bundleIdentifier,
+              browsers.contains(bundleID) else {
+            return false
+        }
+        let element = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(element, 0.2)
+        guard let key = YouTubeTarget.playPauseKey(
+            windowTitle: focusedWindowTitle(element),
+            focusedRole: focusedRole(element)
+        ) else {
+            return false
+        }
+        post(key: key == .k ? kKey : spaceKey, to: app.processIdentifier)
         return true
     }
 

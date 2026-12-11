@@ -20,6 +20,18 @@ public enum YouTubeTarget {
         return true
     }
 
+    public enum PlayPauseKey: Equatable { case k, space }
+
+    /// The system play/pause goes to whichever tab the browser picks, often
+    /// not the one in front. YouTube's K and Facebook's Space (owner tested)
+    /// reach the tab in front. Nil: use the system command.
+    public static func playPauseKey(windowTitle: String?, focusedRole: String?) -> PlayPauseKey? {
+        if accepts(windowTitle: windowTitle, focusedRole: focusedRole) { return .k }
+        guard let windowTitle, windowTitle.contains("Facebook") else { return nil }
+        if let focusedRole, textRoles.contains(focusedRole) { return nil }
+        return .space
+    }
+
     /// Facebook's player has no seek keys and ignores the system skip, so a
     /// swipe there does nothing and must not claim "Next". True only when all
     /// sound comes from the front browser, so a music app behind it still gets

@@ -22,7 +22,7 @@ MacPad+ is a small, free app. It lives in the menu bar, the strip at the top of 
 | Slide up or down along the **right edge** | Volume goes up or down |
 | Pull down from the **top edge** | The keyboard light gets brighter. Push back up to dim it |
 | Swipe left or right along the **bottom edge** | Previous or next song. On YouTube, back or forward 10, 15 or 30 seconds (you pick). Works only while something plays. Facebook videos can't be skipped; the swipe says so |
-| Double-tap the **bottom edge** | Play or pause |
+| Double-tap the **bottom edge** | Play or pause. On YouTube and Facebook, the video in the tab in front |
 | Double-tap a **corner** | An action you pick, like Mute or Lock screen |
 
 The rest of the trackpad works exactly as before. Only a one-finger slide that starts right at the edge counts.
