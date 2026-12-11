@@ -257,7 +257,7 @@ struct SettingsView: View {
             )
             toggleRow(
                 "Freeze pointer",
-                detail: "The pointer hides and stays still while you slide.",
+                detail: "The pointer hides and stays still while you slide or swipe an edge, media included.",
                 isOn: $store.settings.cursorFreeze
             )
             LabeledContent("Test the pointer freeze") {

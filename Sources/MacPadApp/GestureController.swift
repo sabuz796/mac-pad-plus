@@ -58,6 +58,8 @@ final class GestureController {
     private var keyboardTrusted = false
     private var cursorFrozen = false
     private var gestureActive = false
+    // A media touch holds the pointer too, until the engine lets the finger go.
+    private var mediaTouch = false
     private var watchdog: DispatchWorkItem?
     // Host time of the last key press, not yet handed to the engine.
     private var pendingTypingHostTime: Double?
@@ -199,6 +201,12 @@ final class GestureController {
         for event in events {
             route(event, settings: settings)
         }
+        // A tap, a swipe, a double-tap or a second finger: whichever way the
+        // media touch ended, the pointer moves again.
+        if mediaTouch, !engine.isTracking {
+            mediaTouch = false
+            finish(cancelled: false)
+        }
     }
 
     private func route(_ event: GestureEvent, settings: AppSettings) {
@@ -218,6 +226,18 @@ final class GestureController {
 
             lastSystemValue = -1
             lastSegment = -1
+
+            if edge == settings.mediaEdge, settings.mediaStripEnabled {
+                // The pointer holds still while a finger swipes or taps the
+                // media edge, like it does for a level slide.
+                mediaTouch = true
+                gestureActive = true
+                scheduleWatchdog()
+                if settings.cursorFreeze {
+                    freezeCursor()
+                }
+                return
+            }
 
             if edge == .left || edge == .right || isKeyboardEdge(edge, settings: settings) {
                 // Only level slides freeze the pointer, so only they need the
@@ -538,6 +558,7 @@ final class GestureController {
 
     private func finish(cancelled: Bool) {
         gestureActive = false
+        mediaTouch = false
         watchdog?.cancel()
         watchdog = nil
         releaseCursor()

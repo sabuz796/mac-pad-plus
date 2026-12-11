@@ -37,6 +37,13 @@ public final class GestureEngine {
     /// Where the finger of the current slide is now, or nil with no slide.
     public private(set) var slideY: Float?
 
+    /// True while a finger that landed in an edge is followed. A media tap
+    /// can end with no event, so the app watches this to release the pointer.
+    public var isTracking: Bool {
+        if case .tracking = state { return true }
+        return false
+    }
+
     private var lastTypingTime: Double = -.infinity
     private var pendingCornerTap: (corner: Corner, contactID: Int32, beganTime: Double, lastSeenTime: Double, point: CGPoint)?
     private var lastBottomTapTime: Double = -.infinity

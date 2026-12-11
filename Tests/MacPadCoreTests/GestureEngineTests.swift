@@ -588,6 +588,17 @@ final class GestureEngineTests: XCTestCase {
         XCTAssertEqual(out[2], [.mediaSwipe(.next)])
     }
 
+    func testEngineSaysWhileItFollowsAMediaTouch() {
+        // The app freezes the pointer for a media touch until this goes false:
+        // a single tap ends with no event at all.
+        let engine = GestureEngine()
+        _ = run(engine, [(.began, 0.5, 0.02, 1)])
+        XCTAssertTrue(engine.isTracking)
+        let out = run(engine, [(.ended, 0.5, 0.02, 1.05)])
+        XCTAssertEqual(out.flatMap { $0 }, [], "a first tap sends nothing")
+        XCTAssertFalse(engine.isTracking)
+    }
+
     func testTouchOutsideTheTopActiveAreaStartsNothing() {
         let narrow = EdgeZone(topActiveWidth: 0.5)
         let out = run(GestureEngine(), [(.began, 0.2, 0.97, 1), (.moved, 0.2, 0.80, 1.10), (.ended, 0.2, 0.80, 1.20)], edges: narrow)
