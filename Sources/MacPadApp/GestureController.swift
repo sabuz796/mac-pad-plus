@@ -32,6 +32,14 @@ final class GestureController {
     // haptic detents stay at the mapper's 16 segments.
     private let smoothSteps = 256
     private let queue = DispatchQueue(label: "app.macpad.gesture", qos: .userInteractive)
+    // A volume write takes about 15 ms (measured, up to 43 ms), longer than a
+    // trackpad frame. Writes run here, newest value only, so frames never
+    // queue up behind them and the slide never lags or sticks.
+    private let writeQueue = DispatchQueue(label: "app.macpad.levels", qos: .userInteractive)
+    private let writeLock = NSLock()
+    // One pending value per level, so a quick switch of edges drops nothing.
+    private var pendingWrites: [LevelTarget: Float] = [:]
+    private var writeScheduled = false
 
     private let lock = NSLock()
     private var snapshot: AppSettings
@@ -43,6 +51,8 @@ final class GestureController {
     private var lastSegment: Int = -1
     private var keyboardStep: Int = -1
     private var slideStartY: Float = 0.5
+    // The level a finger-position slide shows, eased toward the finger.
+    private var glide: Float = 0
     private var keyboardTrusted = false
     private var cursorFrozen = false
     private var gestureActive = false
@@ -209,6 +219,7 @@ final class GestureController {
                 let target = target(for: edge, settings: settings)
                 startValue = currentValue(for: target)
                 slideStartY = engine.slideStartY ?? 0.5
+                glide = startValue
                 if target == .keyboard {
                     keyboardStep = Int((startValue * Float(keyboardSteps)).rounded())
                     // Shows the light's level as soon as the finger lands.
@@ -231,18 +242,29 @@ final class GestureController {
                 return
             }
             // Trackpad y grows upward. A positive delta increases the level.
-            let value = mapper.value(
-                start: startValue,
-                delta: delta,
-                fine: isFine,
-                startY: slideStartY,
-                warmupDistance: engine.warmupDistance
-            )
+            let value: Float
+            if settings.slideStyle == .fingerPosition, !isFine, let y = engine.slideY {
+                // Half the gap per frame: the first frame after the warm-up
+                // glides to the finger's spot instead of jumping, then the
+                // level stays within a frame or two of the finger.
+                let target = mapper.position(y: y, activeHeight: settings.activeHeight)
+                glide += (target - glide) * 0.5
+                if abs(target - glide) < 0.004 { glide = target }
+                value = glide
+            } else {
+                value = mapper.value(
+                    start: startValue,
+                    delta: delta,
+                    fine: isFine,
+                    startY: slideStartY,
+                    warmupDistance: engine.warmupDistance
+                )
+            }
             let systemValue = mapper.quantized(value, steps: smoothSteps)
 
             if abs(systemValue - lastSystemValue) > 0.0001 {
                 lastSystemValue = systemValue
-                setValue(systemValue, for: target)
+                write(systemValue, for: target)
                 DispatchQueue.main.async { [weak self] in
                     guard let self else { return }
                     if target == .brightness {
@@ -279,7 +301,8 @@ final class GestureController {
                 isCancelled = true
             }
             finish(cancelled: isCancelled)
-            refreshLevels()
+            // After the last write, or the panel would read the old level.
+            writeQueue.async { [weak self] in self?.refreshLevels() }
 
         case .cornerDoubleTap(let corner):
             guard let action = settings.cornerActions[corner.rawValue] else {
@@ -579,6 +602,30 @@ final class GestureController {
             return volume.current()
         case .keyboard:
             return keyboard.current()
+        }
+    }
+
+    private func write(_ value: Float, for target: LevelTarget) {
+        writeLock.lock()
+        pendingWrites[target] = value
+        let schedule = !writeScheduled
+        writeScheduled = true
+        writeLock.unlock()
+        guard schedule else { return }
+        writeQueue.async { [weak self] in self?.drainWrites() }
+    }
+
+    private func drainWrites() {
+        while true {
+            writeLock.lock()
+            guard let (target, value) = pendingWrites.first else {
+                writeScheduled = false
+                writeLock.unlock()
+                return
+            }
+            pendingWrites[target] = nil
+            writeLock.unlock()
+            setValue(value, for: target)
         }
     }
 

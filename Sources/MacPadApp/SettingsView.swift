@@ -224,11 +224,12 @@ struct SettingsView: View {
                     settings: store.settings,
                     selection: $selection,
                     cornerEditor: { AnyView(cornerEditor($0)) },
-                    activeHeight: $store.settings.activeHeight
+                    activeHeight: $store.settings.activeHeight,
+                    edgeWidth: $store.settings.edgeWidth
                 )
                     .frame(width: 340, height: 210)
 
-                Text("Click an edge or a corner to change it. Drag a blue handle to set the active area.")
+                Text("Click an edge or a corner to change it. Drag the blue handles to set the active area and the edge width.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -308,6 +309,25 @@ struct SettingsView: View {
                 detail: "Use the left edge for volume and the right edge for brightness.",
                 isOn: $store.settings.swapSides
             )
+
+            LabeledContent {
+                SegmentPicker(
+                    title: "Slide style",
+                    options: SlideStyle.allCases,
+                    selection: $store.settings.slideStyle,
+                    label: { $0.displayName }
+                )
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Slide style")
+                    Text(store.settings.slideStyle == .fingerPosition
+                         ? "Bottom of the active area is 0%, the top is 100%."
+                         : "The level moves from where it is, as far as you slide.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
 
             LabeledContent {
                 // The presets and the map handle edit one value. A dragged

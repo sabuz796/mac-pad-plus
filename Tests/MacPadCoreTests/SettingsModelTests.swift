@@ -197,4 +197,10 @@ final class NewSettingsTests: XCTestCase {
         XCTAssertTrue(RequiredKey.shift.isHeld(flags: shift))
         XCTAssertFalse(RequiredKey.fn.isHeld(flags: 0))
     }
+
+    func testSlideStyleDefaultsToFingerPosition() throws {
+        XCTAssertEqual(try decode("{}").slideStyle, .fingerPosition)
+        XCTAssertEqual(try decode(#"{"slideStyle":"fromCurrent"}"#).slideStyle, .fromCurrent)
+        XCTAssertEqual(try decode(#"{"slideStyle":"wobble"}"#).slideStyle, .fingerPosition)
+    }
 }

@@ -30,7 +30,12 @@ public final class GestureEngine {
         case tracking(Tracked)
     }
 
-    private var state: State = .idle
+    private var state: State = .idle {
+        didSet { if case .idle = state { slideY = nil } }
+    }
+
+    /// Where the finger of the current slide is now, or nil with no slide.
+    public private(set) var slideY: Float?
 
     /// Where the finger of the current slide landed, or nil with no slide.
     public var slideStartY: Float? {
@@ -172,6 +177,7 @@ public final class GestureEngine {
                 return []
             }
 
+            slideY = Float(point.y)
             state = .tracking(Tracked(
                 id: touch.id,
                 edge: edge,
@@ -188,6 +194,7 @@ public final class GestureEngine {
             }
 
             let point = CGPoint(x: CGFloat(sample.x), y: CGFloat(sample.y))
+            slideY = Float(point.y)
             let dx = Float(point.x - tracked.start.x)
             let dy = Float(point.y - tracked.start.y)
 
@@ -221,8 +228,10 @@ public final class GestureEngine {
 
             state = .tracking(tracked)
 
-            if tracked.axisLocked == true, abs(dy) >= warmupDistance {
-                // Hold the start value until the finger passes the dead zone.
+            if tracked.axisLocked == true {
+                // The delta holds at 0 inside the dead zone around the start.
+                // Every locked frame is still sent: a finger-position slide
+                // must follow the finger back through that zone.
                 let d: Float
                 if dy > warmupDistance {
                     d = dy - warmupDistance
@@ -231,9 +240,7 @@ public final class GestureEngine {
                 } else {
                     d = 0
                 }
-                if d != 0 {
-                    return [.moved(edge: tracked.edge, delta: d, fine: fine)]
-                }
+                return [.moved(edge: tracked.edge, delta: d, fine: fine)]
             }
             return []
         }

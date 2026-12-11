@@ -18,11 +18,14 @@ struct LiveTrackpadView: View {
     var cornerEditor: ((Corner) -> AnyView)?
     /// With a binding, a handle on each side rail drags the active area.
     var activeHeight: Binding<Float>?
+    /// With a binding, the edge bands show and their inner border drags Edge width.
+    var edgeWidth: Binding<Float>?
 
     @State private var openCorner: Corner?
     @State private var liveEdge: MacPadCore.Edge?
     @State private var flashCount = 0
     @State private var dragging = false
+    @State private var draggingWidth = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let yellow = Color(nsColor: .systemYellow)
@@ -45,8 +48,18 @@ struct LiveTrackpadView: View {
                 }
                 .padding(.horizontal, size.width * 0.08)
 
+                if edgeWidth != nil {
+                    zones(size: size)
+                }
+
+                inactivePart(.left, size: size)
+                inactivePart(.right, size: size)
                 sideRail(.left, size: size)
                 sideRail(.right, size: size)
+                if edgeWidth != nil {
+                    widthHandle(.left, size: size)
+                    widthHandle(.right, size: size)
+                }
                 if activeHeight != nil {
                     areaHandle(.left, size: size)
                     areaHandle(.right, size: size)
@@ -81,40 +94,141 @@ struct LiveTrackpadView: View {
 
     // MARK: Parts
 
+    /// The rail is drawn to scale: it covers the active part of the edge,
+    /// so the spot of a finger on the trackpad is the spot on the rail. In
+    /// Finger position mode the fill top is where the finger maps.
     private func sideRail(_ edge: MacPadCore.Edge, size: CGSize) -> some View {
         let isBrightness = (edge == .left) != settings.swapSides
         let value = isBrightness ? model.brightness : (model.volumeMuted ? 0 : model.volume)
         let tint = isBrightness ? Self.yellow : Color.primary
         let live = liveEdge == edge
         let width: CGFloat = 9
-        let height = size.height - 80
-        let x = edge == .left ? 9 + width / 2 : size.width - 9 - width / 2
+        let height = max(railLength(size) * activeShare, 20)
+        let x = railX(edge, size: size)
 
         return pick(.edge(edge), label: "\(edge == .left ? "Left" : "Right") edge, \(isBrightness ? "brightness" : "volume")") {
             ZStack(alignment: .bottom) {
-                // The part above the active area is drawn faint and dashed:
-                // a finger that lands there moves the pointer, not the level.
                 Capsule().fill(Color.primary.opacity(0.12))
-                    .frame(height: height * activeShare)
                 Capsule().fill(tint)
                     .frame(height: value <= 0 ? 0 : max(9, height * CGFloat(min(value, 1))))
             }
             .frame(width: width, height: height)
-            .overlay(alignment: .top) {
-                Capsule()
-                    .strokeBorder(Color.primary.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
-                    .frame(height: height * (1 - activeShare))
-                    .opacity(activeShare < 0.995 ? 1 : 0)
-            }
             .animation(reduceMotion ? nil : Motion.glide, value: value)
-            .animation(reduceMotion || dragging ? nil : Motion.glide, value: activeShare)
             // Both rails share one inspector, so both show as selected.
             .overlay(ring(on: isSelected(.edge(.left)) || isSelected(.edge(.right)), radius: width / 2 + 3))
             .shadow(color: Color.accentColor.opacity(live ? 0.9 : 0), radius: 6)
             .scaleEffect(x: live ? 1.25 : 1, y: 1)
             .frame(width: max(26, width + 10), height: height + 12)
         }
-        .position(x: x, y: size.height - 40 - height / 2)
+        .position(x: x, y: size.height - Self.railInset - height / 2)
+        .animation(reduceMotion || dragging ? nil : Motion.glide, value: activeShare)
+    }
+
+    /// The part of the edge above the active area, faint and dashed: a
+    /// finger that lands there moves the pointer, not the level.
+    private func inactivePart(_ edge: MacPadCore.Edge, size: CGSize) -> some View {
+        let gap = railLength(size) * (1 - activeShare) - 6
+        return Capsule()
+            .strokeBorder(Color.primary.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+            .frame(width: 9, height: max(gap, 0))
+            .position(x: railX(edge, size: size), y: Self.railInset + max(gap, 0) / 2)
+            .opacity(gap > 4 ? 1 : 0)
+            .animation(reduceMotion || dragging ? nil : Motion.glide, value: activeShare)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+    }
+
+    /// The touch zones to scale, in Settings only: each edge band is as wide
+    /// as Edge width, and the side bands are as tall as the active area.
+    private func zones(size: CGSize) -> some View {
+        let w = widthShare
+        let side = size.width * w
+        let strip = size.height * w
+        let band = size.height * activeShare
+        let corner = size.width * 0.08
+        let tint = Color.accentColor.opacity(draggingWidth ? 0.22 : 0.12)
+        return ZStack {
+            Rectangle().fill(tint)
+                .frame(width: side, height: band)
+                .position(x: side / 2, y: size.height - band / 2)
+            Rectangle().fill(tint)
+                .frame(width: side, height: band)
+                .position(x: size.width - side / 2, y: size.height - band / 2)
+            Rectangle().fill(tint.opacity(0.6))
+                .frame(width: size.width - 2 * corner, height: strip)
+                .position(x: size.width / 2, y: strip / 2)
+            Rectangle().fill(tint.opacity(0.6))
+                .frame(width: size.width - 2 * corner, height: strip)
+                .position(x: size.width / 2, y: size.height - strip / 2)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .animation(reduceMotion || dragging || draggingWidth ? nil : Motion.glide, value: w)
+        .animation(reduceMotion || dragging ? nil : Motion.glide, value: activeShare)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+
+    /// The inner border of a side band, dragged sideways to set Edge width.
+    private func widthHandle(_ edge: MacPadCore.Edge, size: CGSize) -> some View {
+        let side = size.width * widthShare
+        let x = edge == .left ? side : size.width - side
+        let y = size.height - size.height * activeShare / 2
+        let percent = Int((widthShare * 100).rounded())
+
+        return Capsule()
+            .fill(Color.accentColor)
+            .frame(width: 6, height: 22)
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.9), lineWidth: 1))
+            .scaleEffect(draggingWidth ? 1.2 : 1)
+            .frame(width: 22, height: 34)
+            .contentShape(Rectangle())
+            .position(x: x, y: y)
+            .animation(reduceMotion || draggingWidth ? nil : Motion.glide, value: widthShare)
+            .gesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .named("pad"))
+                    .onChanged { drag in
+                        if !draggingWidth {
+                            withAnimation(reduceMotion ? nil : Motion.knob) { draggingWidth = true }
+                        }
+                        let raw = edge == .left ? drag.location.x : size.width - drag.location.x
+                        edgeWidth?.wrappedValue = Self.clampWidth(Float(raw / size.width))
+                    }
+                    .onEnded { _ in
+                        withAnimation(reduceMotion ? nil : Motion.knob) { draggingWidth = false }
+                    }
+            )
+            .onHover { inside in
+                (inside ? NSCursor.resizeLeftRight : NSCursor.arrow).set()
+            }
+            .help("Drag to set how wide the edges are")
+            .accessibilityElement()
+            .accessibilityLabel("Edge width")
+            .accessibilityValue("\(percent) percent")
+            .accessibilityAdjustableAction { direction in
+                let step: Float = direction == .increment ? 0.01 : -0.01
+                if let binding = edgeWidth {
+                    binding.wrappedValue = Self.clampWidth(binding.wrappedValue + step)
+                }
+            }
+    }
+
+    /// The same range and rounding as the Edge width slider.
+    static func clampWidth(_ value: Float) -> Float {
+        (min(max(value, 0.03), 0.15) * 100).rounded() / 100
+    }
+
+    private static let railInset: CGFloat = 8
+
+    private func railLength(_ size: CGSize) -> CGFloat {
+        size.height - 2 * Self.railInset
+    }
+
+    private func railX(_ edge: MacPadCore.Edge, size: CGSize) -> CGFloat {
+        edge == .left ? 12 : size.width - 12
+    }
+
+    private var widthShare: CGFloat {
+        CGFloat(edgeWidth?.wrappedValue ?? settings.edgeWidth)
     }
 
     /// The top and bottom bars are zones, not levels, so they stay neutral:
@@ -189,9 +303,9 @@ struct LiveTrackpadView: View {
     /// The top of the active area, dragged up and down the rail. It snaps to
     /// the presets, and the arrow keys move it in 5% steps.
     private func areaHandle(_ edge: MacPadCore.Edge, size: CGSize) -> some View {
-        let height = size.height - 80
-        let railTop: CGFloat = 40
-        let x = edge == .left ? 13.5 : size.width - 13.5
+        let height = railLength(size)
+        let railTop = Self.railInset
+        let x = railX(edge, size: size)
         let y = railTop + height * (1 - activeShare)
         let percent = Int((activeShare * 100).rounded())
 

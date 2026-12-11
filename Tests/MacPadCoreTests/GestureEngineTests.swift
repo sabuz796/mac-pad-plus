@@ -485,6 +485,10 @@ final class GestureEngineTests: XCTestCase {
         let touch = TouchSample(id: 1, phase: .began, x: 0.02, y: 0.3, minorAxis: 7, majorAxis: 7.5, timestamp: 1)
         _ = engine.process(frame: TouchFrame(samples: [touch], timestamp: 1), fine: false, edges: EdgeZone())
         XCTAssertEqual(engine.slideStartY, 0.3)
+        XCTAssertEqual(engine.slideY, 0.3)
+        let moved = TouchSample(id: 1, phase: .moved, x: 0.02, y: 0.42, minorAxis: 7, majorAxis: 7.5, timestamp: 1.1)
+        _ = engine.process(frame: TouchFrame(samples: [moved], timestamp: 1.1), fine: false, edges: EdgeZone())
+        XCTAssertEqual(engine.slideY ?? 0, 0.42, accuracy: 0.0001)
     }
 }
 

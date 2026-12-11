@@ -31,6 +31,14 @@ public struct ValueMapper: Sendable {
         return min(max(start + delta * rate, 0), 1)
     }
 
+    /// The level for a finger at `y` on a side edge: the active area is the
+    /// whole range, bottom 0 and top full, so a spot always means one level.
+    public func position(y: Float, activeHeight: Float) -> Float {
+        let low = Self.edgeMargin
+        let high = max(activeHeight - Self.edgeMargin, low + 0.05)
+        return min(max((y - low) / (high - low), 0), 1)
+    }
+
     public func quantized(_ value: Float, steps: Int) -> Float {
         let count = Float(max(steps, 1))
         return (value * count).rounded() / count

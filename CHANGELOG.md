@@ -7,6 +7,8 @@ All notable changes to MacPad+ are listed here.
 ### Added
 - Drag the blue handle on a side rail of the Trackpad map to set the active area to any height. It snaps to the Full, 3/4, 1/2 and 1/4 presets. The map in the panel, in onboarding and in Settings shows the part that does nothing as a dashed outline.
 - Pick how far a bottom swipe skips on YouTube: 10 s (the default), 15 s or 30 s.
+- Slide style for brightness and volume. **Finger position** (the default): the bottom of the active area is 0% and the top is 100%, so one spot always means one level. **From current level**: the level moves from where it is, as before.
+- Edge width on the map: Settings shows each edge zone to scale, and you can drag the inner border of a side zone to make the edges wider or narrower.
 - Require a key: pick which key to hold, Fn or Option (the default), Fn, Option, Control, Command or Shift. It stays off by default.
 
 ### Changed
@@ -18,6 +20,8 @@ All notable changes to MacPad+ are listed here.
 ### Fixed
 - The keyboard light slide uses the backlight setter, so it moves at once and smoothly. It falls back to the illumination keys when macOS has turned the light off.
 - The keyboard light follows your finger from the first pull. Before, nothing happened until your finger passed the current level. It no longer needs Accessibility unless macOS has turned the light off.
+- Slides no longer lag or stick. A volume change takes about 15 ms, longer than a trackpad frame, so changes now run apart from the touch reading and only the newest one is written.
+- The side rails on the map are drawn to scale: they cover the active area, so a spot on the trackpad is the same spot on the rail.
 - A side slide always reaches 0% and 100%, wherever it starts. Before, a slide that started low in a small active area could only lower the level a little.
 
 ## [0.1.0] - 2026-12-11

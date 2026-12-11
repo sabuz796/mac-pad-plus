@@ -80,3 +80,25 @@ final class SlideRoomTests: XCTestCase {
         XCTAssertEqual(mapper.value(start: 0.8, delta: -0.1, fine: true, startY: 0.2, warmupDistance: 0.05), 0.751, accuracy: 0.001)
     }
 }
+
+final class FingerPositionTests: XCTestCase {
+    private let mapper = ValueMapper()
+
+    func testFullEdgeBottomToTopIsZeroToFull() {
+        XCTAssertEqual(mapper.position(y: ValueMapper.edgeMargin, activeHeight: 1), 0, accuracy: 0.001)
+        XCTAssertEqual(mapper.position(y: 0.5, activeHeight: 1), 0.5, accuracy: 0.001)
+        XCTAssertEqual(mapper.position(y: 1 - ValueMapper.edgeMargin, activeHeight: 1), 1, accuracy: 0.001)
+    }
+
+    func testSmallAreaIsTheWholeRange() {
+        // Lower 1/2: the top of the area is full, past it stays full.
+        XCTAssertEqual(mapper.position(y: 0.5 - ValueMapper.edgeMargin, activeHeight: 0.5), 1, accuracy: 0.001)
+        XCTAssertEqual(mapper.position(y: 0.9, activeHeight: 0.5), 1)
+        XCTAssertEqual(mapper.position(y: 0.0, activeHeight: 0.5), 0)
+        XCTAssertEqual(mapper.position(y: 0.25, activeHeight: 0.5), 0.5, accuracy: 0.001)
+    }
+
+    func testSameSpotGivesSameLevelEveryTime() {
+        XCTAssertEqual(mapper.position(y: 0.4, activeHeight: 0.75), mapper.position(y: 0.4, activeHeight: 0.75))
+    }
+}
