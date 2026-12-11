@@ -5,6 +5,7 @@ All notable changes to MacPad+ are listed here.
 ## [0.1.0] - 2026-12-11
 
 ### Added
+- A DMG download: open it and drag MacPad+ onto Applications. The README's Download for Mac badge links straight to it.
 - The menu panel shows a map of your trackpad. The side rails show the brightness and volume levels.
 - The HUD can appear beside the edge you slide. Choose Bottom or Beside the edge in Settings > Feedback. Bottom is the default.
 - The panel shows "Muted" when the Mac is muted.

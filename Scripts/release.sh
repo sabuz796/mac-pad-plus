@@ -40,6 +40,18 @@ if grep -rqF "$HOME" "$APP" "$OUT/appcast.xml"; then
     exit 1
 fi
 
+# A disk image for people who download by hand: the app and an Applications
+# shortcut to drag it onto. Made after generate_appcast, which would otherwise
+# list it as a second update. The fixed name keeps the README's
+# releases/latest/download/MacPadPlus.dmg link working for every version.
+STAGE="$ROOT/.build/dmg"
+rm -rf "$STAGE"
+mkdir -p "$STAGE"
+ditto "$APP" "$STAGE/MacPadPlus.app"
+ln -s /Applications "$STAGE/Applications"
+hdiutil create -volname "MacPad+" -srcfolder "$STAGE" -format UDZO -ov "$OUT/MacPadPlus.dmg" >/dev/null
+
 echo "Ready. Upload to a GitHub release tagged v$VERSION:"
+echo "  $OUT/MacPadPlus.dmg"
 echo "  $ZIP"
 echo "  $OUT/appcast.xml"

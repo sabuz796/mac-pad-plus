@@ -2,6 +2,8 @@
 
 Slide a finger along the edge of your MacBook trackpad to change the brightness, the volume and the keyboard light.
 
+[![Download for Mac](https://img.shields.io/badge/Download_for_Mac-DMG-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/sabuz796/mac-pad-plus/releases/latest/download/MacPadPlus.dmg)
+
 ![MacPad+ in 23 seconds: sliding the trackpad edges changes brightness, volume and the keyboard light, and a double-tap on a corner opens a menu of 12 actions.](docs/brag.gif)
 
 MacPad+ is a small, free app. It lives in the menu bar, the strip at the top of your screen near the clock. It is open source under the MIT license.
@@ -33,8 +35,8 @@ You can download the app, or build it yourself.
 
 ### Download it
 
-1. Go to the [latest release](https://github.com/sabuz796/mac-pad-plus/releases/latest) and download `MacPadPlus-<version>.zip`.
-2. Double-click the zip, then drag **MacPadPlus** into your Applications folder.
+1. [Download MacPadPlus.dmg](https://github.com/sabuz796/mac-pad-plus/releases/latest/download/MacPadPlus.dmg). It is also on the [latest release](https://github.com/sabuz796/mac-pad-plus/releases/latest) page.
+2. Double-click the DMG. In the window that opens, drag **MacPadPlus** onto the **Applications** folder. Then eject the DMG.
 3. Open it once. macOS blocks it the first time, because the app is not signed by Apple (that needs a paid Apple Developer account). Let it through with one of the two ways below.
 
 **Way 1: System Settings (no Terminal)**

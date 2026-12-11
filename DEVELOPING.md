@@ -100,7 +100,7 @@ Each release:
 
 1. Raise `CFBundleShortVersionString` in `Resources/Info.plist`. The build number (`CFBundleVersion`), which Sparkle compares, is set by `build.sh` from the commit count, so it rises by itself.
 2. Run `./Scripts/release.sh`. It builds, zips, signs the zip and writes a signed `appcast.xml` into `release/v<version>/`. The app only accepts a signed feed (`SURequireSignedFeed`). It stops if the app lacks the hardened runtime or holds your home folder path. Run it without `CODESIGN_IDENTITY`, so the release is ad hoc.
-3. Create a GitHub release tagged `v<version>` and upload both files. The app reads the feed from the latest release, so mark it as the latest and not as a pre-release.
+3. Create a GitHub release tagged `v<version>` and upload the three files: `MacPadPlus.dmg` (the README's Download badge links to it by this fixed name), the zip and `appcast.xml`. The app reads the feed from the latest release, so mark it as the latest and not as a pre-release.
 
 ## Architecture
 
