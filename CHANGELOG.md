@@ -27,6 +27,7 @@ All notable changes to MacPad+ are listed here.
 - The onboarding "Try it now" page uses the same trackpad map. It marks each side edge once you slide it, and shows an error only when the trackpad cannot be read.
 
 ### Fixed
+- The Continue label on the welcome screen no longer drifts off its button.
 - Onboarding names the current corner actions. It no longer mentions media keys.
 - Toggle mic on a mic without a mute switch now restores your level after the app quits or the Mac restarts. Before, it came back at 50%.
 - The Show Desktop message says "Desktop", because the same double-tap also brings the windows back.
@@ -36,5 +37,6 @@ All notable changes to MacPad+ are listed here.
 - A key combo edited into settings.json can no longer send Command-Q or Command-W. The same rule as the recorder now applies when the keys are sent.
 
 ### Security
+- The app no longer contains the folder path it was built in.
 - Builds use the hardened runtime, so another app cannot load its code into MacPad+ and use its Accessibility permission.
 - Updates use only the feed address in the app and accept only a feed signed with the update key.

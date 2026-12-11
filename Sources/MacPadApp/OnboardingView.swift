@@ -267,8 +267,14 @@ struct OnboardingView: View {
 
 private struct TrackpadDemoView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var leftY: CGFloat = 0.35
-    @State private var rightY: CGFloat = 0.65
+    @State private var sliding = false
+
+    // Scoped to the two dots. A withAnimation in onAppear ran during the
+    // window's first layout, so the endless animation also moved other views:
+    // the Continue label kept drifting off its capsule.
+    private var slide: Animation? {
+        reduceMotion ? nil : .easeInOut(duration: 1.6).repeatForever(autoreverses: true)
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -293,20 +299,19 @@ private struct TrackpadDemoView: View {
                 Circle()
                     .fill(Color(nsColor: .systemYellow))
                     .frame(width: 18, height: 18)
-                    .position(x: 18, y: proxy.size.height * leftY)
+                    .position(x: 18, y: proxy.size.height * (sliding ? 0.7 : 0.35))
+                    .animation(slide, value: sliding)
 
                 Circle()
                     .fill(Color.primary)
                     .frame(width: 18, height: 18)
-                    .position(x: proxy.size.width - 18, y: proxy.size.height * rightY)
+                    .position(x: proxy.size.width - 18, y: proxy.size.height * (sliding ? 0.3 : 0.65))
+                    .animation(slide, value: sliding)
             }
         }
         .onAppear {
             guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) {
-                leftY = 0.7
-                rightY = 0.3
-            }
+            sliding = true
         }
     }
 }

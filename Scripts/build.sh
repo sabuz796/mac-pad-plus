@@ -39,6 +39,8 @@ cp "$BIN" "$APP/Contents/MacOS/MacPadPlus"
 mkdir -p "$APP/Contents/Frameworks"
 ditto "$BIN_DIR/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/MacPadPlus"
+# Debug notes name the folder the app was built in; they must not ship.
+strip -S -x "$APP/Contents/MacOS/MacPadPlus"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 # Sparkle compares build numbers, so each commit gets a higher one by itself.
 # A copy without git history keeps the number in Resources/Info.plist.

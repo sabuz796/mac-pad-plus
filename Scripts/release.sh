@@ -34,9 +34,9 @@ ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
     -o "$OUT/appcast.xml" \
     "$OUT"
 
-# Nothing from your home folder may ship.
-if grep -rqF "$HOME" "$APP" "$OUT/appcast.xml"; then
-    echo "error: your home folder path is inside the release. Nothing to upload." >&2
+# Nothing from your home folder or the project folder may ship.
+if grep -rqF -e "$HOME" -e "$ROOT" "$APP" "$OUT/appcast.xml"; then
+    echo "error: a home or project folder path is inside the release. Nothing to upload." >&2
     exit 1
 fi
 
