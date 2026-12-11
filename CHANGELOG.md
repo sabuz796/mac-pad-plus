@@ -9,9 +9,8 @@ All notable changes to MacPad+ are listed here.
 - Video skip: pick how far a bottom swipe jumps in a YouTube video: 10 s (the default), 15 s or 30 s.
 - The Side edges settings (Active area, Swap sides) stay below the map whatever part of it you click.
 - Brightness and volume follow your finger's spot: the bottom of the active area is 0% and the top is 100%, so one spot always means one level. Precise sliding still moves from the current level in small steps.
-- Rulers beside the Settings map: 0 to 100 scales, a blue bracket for the active area, stripes where a side slide cannot start, and an Edge width measure under the map. A mark on each ruler shows the brightness and volume level.
-- The maps are live: while the panel, Settings or onboarding is open, the rails, numbers and ruler marks follow brightness and volume changes from keys and Control Center.
-- Edge width on the map: Settings shows each edge zone to scale, and you can drag the inner border of a side zone to make the edges wider or narrower.
+- The Settings map stays clean: at rest it shows only the rails and the numbers. Point at it and thin outlines show each edge zone to scale, with dot handles and their values to drag the active area and the edge width.
+- The maps are live: while the panel, Settings or onboarding is open, the rails and numbers follow brightness and volume changes from keys and Control Center.
 - Require a key: pick which key to hold, Fn or Option (the default), Fn, Option, Control, Command or Shift. It stays off by default.
 
 ### Changed

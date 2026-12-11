@@ -26,6 +26,7 @@ struct LiveTrackpadView: View {
     @State private var flashCount = 0
     @State private var dragging = false
     @State private var draggingWidth = false
+    @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let yellow = Color(nsColor: .systemYellow)
@@ -63,6 +64,19 @@ struct LiveTrackpadView: View {
                 if activeHeight != nil {
                     areaHandle(.left, size: size)
                     areaHandle(.right, size: size)
+                    let percent = Int((activeShare * 100).rounded())
+                    handleLabel(
+                        percent >= 100 ? "Full" : "\(percent)%",
+                        x: railX(.left, size: size) + 24,
+                        y: Self.railInset + railLength(size) * (1 - activeShare)
+                    )
+                }
+                if edgeWidth != nil {
+                    handleLabel(
+                        "\(Int((widthShare * 100).rounded()))%",
+                        x: size.width * widthShare + 18,
+                        y: size.height - size.height * activeShare / 2 + 16
+                    )
                 }
 
                 // A bar shows while off too, dimmed, so the gesture is never
@@ -82,6 +96,10 @@ struct LiveTrackpadView: View {
             }
         }
         .coordinateSpace(name: "pad")
+        .onHover { inside in
+            guard edgeWidth != nil || activeHeight != nil else { return }
+            withAnimation(reduceMotion ? nil : Motion.snap) { hovering = inside }
+        }
         .aspectRatio(1.62, contentMode: .fit)
         .accessibilityElement(children: isEditing ? .contain : .ignore)
         .accessibilityLabel("Trackpad map")
@@ -138,40 +156,44 @@ struct LiveTrackpadView: View {
             .allowsHitTesting(false)
     }
 
-    /// The touch zones to scale, in Settings only: each edge band is as wide
-    /// as Edge width, and the side bands are as tall as the active area.
+    /// The touch zones to scale, in Settings only and while the pointer is
+    /// over the map: thin outlines as wide as Edge width, the side ones as
+    /// tall as the active area. At rest the map shows only rails and numbers.
     private func zones(size: CGSize) -> some View {
-        let w = widthShare
-        let side = size.width * w
-        let strip = size.height * w
+        let side = size.width * widthShare
+        let strip = size.height * widthShare
         let band = size.height * activeShare
         let corner = size.width * 0.08
-        let tint = Color.accentColor.opacity(draggingWidth ? 0.22 : 0.12)
-        return ZStack {
-            Rectangle().fill(tint)
-                .frame(width: side, height: band)
-                .position(x: side / 2, y: size.height - band / 2)
-            Rectangle().fill(tint)
-                .frame(width: side, height: band)
-                .position(x: size.width - side / 2, y: size.height - band / 2)
-            // Stripes where a side slide cannot start.
-            ForEach([MacPadCore.Edge.left, .right], id: \.self) { edge in
-                Hatch()
-                    .frame(width: side, height: max(size.height - band, 0))
-                    .position(x: edge == .left ? side / 2 : size.width - side / 2, y: (size.height - band) / 2)
-            }
-            Rectangle().fill(tint.opacity(0.6))
-                .frame(width: size.width - 2 * corner, height: strip)
-                .position(x: size.width / 2, y: strip / 2)
-            Rectangle().fill(tint.opacity(0.6))
-                .frame(width: size.width - 2 * corner, height: strip)
-                .position(x: size.width / 2, y: size.height - strip / 2)
+        let line = Color.accentColor.opacity(0.55)
+        let outline = { (width: CGFloat, height: CGFloat) in
+            RoundedRectangle(cornerRadius: min(width, height) / 2, style: .continuous)
+                .strokeBorder(line, lineWidth: 1)
+                .frame(width: max(width - 4, 0), height: max(height - 4, 0))
         }
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .animation(reduceMotion || dragging || draggingWidth ? nil : Motion.glide, value: w)
+        return ZStack {
+            outline(side, band).position(x: side / 2, y: size.height - band / 2)
+            outline(side, band).position(x: size.width - side / 2, y: size.height - band / 2)
+            outline(size.width - 2 * corner, strip).position(x: size.width / 2, y: strip / 2)
+                .opacity(0.6)
+            outline(size.width - 2 * corner, strip).position(x: size.width / 2, y: size.height - strip / 2)
+                .opacity(0.6)
+        }
+        .opacity(reveal ? 1 : 0)
+        .animation(reduceMotion || dragging || draggingWidth ? nil : Motion.glide, value: widthShare)
         .animation(reduceMotion || dragging ? nil : Motion.glide, value: activeShare)
         .accessibilityHidden(true)
         .allowsHitTesting(false)
+    }
+
+    /// The value beside a handle while the zones show.
+    private func handleLabel(_ text: String, x: CGFloat, y: CGFloat) -> some View {
+        Text(text)
+            .font(.system(size: 10, weight: .medium).monospacedDigit())
+            .foregroundStyle(.secondary)
+            .position(x: x, y: y)
+            .opacity(reveal ? 1 : 0)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
     }
 
     /// The inner border of a side band, dragged sideways to set Edge width.
@@ -181,14 +203,16 @@ struct LiveTrackpadView: View {
         let y = size.height - size.height * activeShare / 2
         let percent = Int((widthShare * 100).rounded())
 
-        return Capsule()
+        return Circle()
             .fill(Color.accentColor)
-            .frame(width: 6, height: 22)
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.9), lineWidth: 1))
-            .scaleEffect(draggingWidth ? 1.2 : 1)
-            .frame(width: 22, height: 34)
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5))
+            .frame(width: 9, height: 9)
+            .scaleEffect(draggingWidth ? 1.3 : 1)
+            .frame(width: 24, height: 24)
             .contentShape(Rectangle())
             .position(x: x, y: y)
+            .opacity(reveal ? 1 : 0)
+            .allowsHitTesting(reveal)
             .animation(reduceMotion || draggingWidth ? nil : Motion.glide, value: widthShare)
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .named("pad"))
@@ -232,6 +256,10 @@ struct LiveTrackpadView: View {
     private func railX(_ edge: MacPadCore.Edge, size: CGSize) -> CGFloat {
         edge == .left ? 12 : size.width - 12
     }
+
+    /// Zones, handles and their values show while the pointer is over the
+    /// map, and stay through a drag that leaves it.
+    private var reveal: Bool { hovering || dragging || draggingWidth }
 
     private var widthShare: CGFloat {
         CGFloat(edgeWidth?.wrappedValue ?? settings.edgeWidth)
@@ -315,14 +343,16 @@ struct LiveTrackpadView: View {
         let y = railTop + height * (1 - activeShare)
         let percent = Int((activeShare * 100).rounded())
 
-        return Capsule()
+        return Circle()
             .fill(Color.accentColor)
-            .frame(width: 20, height: 7)
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.9), lineWidth: 1))
-            .scaleEffect(dragging ? 1.2 : 1)
-            .frame(width: 34, height: 22)
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5))
+            .frame(width: 11, height: 11)
+            .scaleEffect(dragging ? 1.3 : 1)
+            .frame(width: 26, height: 26)
             .contentShape(Rectangle())
             .position(x: x, y: y)
+            .opacity(reveal ? 1 : 0)
+            .allowsHitTesting(reveal)
             .animation(reduceMotion || dragging ? nil : Motion.glide, value: activeShare)
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .named("pad"))
@@ -450,19 +480,5 @@ struct LiveTrackpadView: View {
             }
         }
         return parts.joined(separator: ". ")
-    }
-}
-
-/// Diagonal stripes for a part of the pad that does nothing.
-private struct Hatch: View {
-    var body: some View {
-        Canvas { context, size in
-            var path = Path()
-            for x in stride(from: -size.height, to: size.width, by: 6) {
-                path.move(to: CGPoint(x: x, y: size.height))
-                path.addLine(to: CGPoint(x: x + size.height, y: 0))
-            }
-            context.stroke(path, with: .color(.primary.opacity(0.18)), lineWidth: 1)
-        }
     }
 }

@@ -13,7 +13,9 @@ struct SettingsView: View {
     /// The pane this view shows: 0 General, 1 Trackpad, 2 Feedback.
     private let tab: Int
     /// The edge or corner the Trackpad pane edits.
-    @State private var selection: PadPart? = .edge(.left)
+    // Starts empty: the Side edges settings always show, so a ring on the
+    // rails at rest said nothing.
+    @State private var selection: PadPart?
 
     static let sections: [(name: String, icon: String)] = [
         ("General", "gearshape"),
@@ -226,14 +228,17 @@ struct SettingsView: View {
 
         Section {
             VStack(spacing: 8) {
-                RulerMap(
+                LiveTrackpadView(
                     model: model,
-                    store: store,
+                    settings: store.settings,
                     selection: $selection,
-                    cornerEditor: { AnyView(cornerEditor($0)) }
+                    cornerEditor: { AnyView(cornerEditor($0)) },
+                    activeHeight: $store.settings.activeHeight,
+                    edgeWidth: $store.settings.edgeWidth
                 )
+                    .frame(width: 340, height: 210)
 
-                Text("Click an edge or a corner to change it. Drag the blue handles to set the active area and the edge width.")
+                Text("Click an edge or a corner to change it. Point at the map to drag the active area and the edge width.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
