@@ -277,6 +277,9 @@ final class GestureEngineTests: XCTestCase {
     func testSidewaysMoveFromACornerStartsNoSlide() {
         let out = run(GestureEngine(), [(.began, 0.02, 0.03, 1), (.moved, 0.10, 0.05, 1.10), (.moved, 0.20, 0.06, 1.20)])
         XCTAssertEqual(out.flatMap { $0 }, [])
+        // Past the 0.05 move, but more sideways than up: still no slide.
+        let diagonal = run(GestureEngine(), [(.began, 0.02, 0.03, 1), (.moved, 0.12, 0.09, 1.10), (.moved, 0.22, 0.15, 1.20)])
+        XCTAssertEqual(diagonal.flatMap { $0 }, [])
     }
 
     func testEdgeEndTouchDuringTypingNeverBecomesASlide() {
