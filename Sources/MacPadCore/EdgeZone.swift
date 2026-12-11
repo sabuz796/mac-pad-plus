@@ -125,10 +125,6 @@ public struct EdgeZone: Equatable, Sendable {
         self.mediaEdge = mediaEdge
     }
 
-    public init(width: Float = 0.05, activeArea: ActiveArea, cornerSize: Float = 0.08) {
-        self.init(width: width, activeHeight: activeArea.maxY, cornerSize: cornerSize)
-    }
-
     /// Free pad between a corner and a side slide, so a corner tap that
     /// lands a little off never starts a slide.
     public static let cornerGap: Float = 0.04

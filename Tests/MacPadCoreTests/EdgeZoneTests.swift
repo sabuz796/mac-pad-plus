@@ -46,7 +46,7 @@ final class EdgeZoneTests: XCTestCase {
     }
 
     func testActiveAreaLimitsSidesButNotTopBottom() {
-        let lowerHalf = EdgeZone(activeArea: .lowerHalf)
+        let lowerHalf = EdgeZone(activeHeight: ActiveArea.lowerHalf.maxY)
         XCTAssertNil(lowerHalf.edge(at: CGPoint(x: 0.02, y: 0.9)))
         XCTAssertNil(lowerHalf.edge(at: CGPoint(x: 0.98, y: 0.9)))
         XCTAssertEqual(lowerHalf.edge(at: CGPoint(x: 0.02, y: 0.4)), .left)

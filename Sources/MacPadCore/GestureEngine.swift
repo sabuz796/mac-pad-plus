@@ -100,12 +100,7 @@ public final class GestureEngine {
         if frame.timestamp - lastTypingTime < typingCooldown {
             // Like a side slide, an edge-end finger must land after typing.
             sideEndTouch = nil
-            let wasTracking: Bool
-            if case .tracking = state {
-                wasTracking = true
-            } else {
-                wasTracking = false
-            }
+            let wasTracking = isTracking
             state = .idle
             return wasTracking ? [.cancelled] : []
         }

@@ -298,14 +298,7 @@ final class GestureController {
                 }
             }
 
-            let segment = mapper.segment(value)
-            if segment != lastSegment {
-                lastSegment = segment
-                let atLimit = segment == 0 || segment == mapper.segments
-                DispatchQueue.main.async { [weak self] in
-                    self?.haptics.tick(strength: settings.haptics, atLimit: atLimit)
-                }
-            }
+            tickSegment(value, settings: settings)
 
         case .ended, .cancelled:
             var isCancelled = false
@@ -708,6 +701,11 @@ final class GestureController {
         keyboardStep = step
         showKeyboardHUD(smooth, settings: settings)
 
+        tickSegment(value, settings: settings)
+    }
+
+    /// One haptic tick each time the value crosses into a new segment.
+    private func tickSegment(_ value: Float, settings: AppSettings) {
         let segment = mapper.segment(value)
         if segment != lastSegment {
             lastSegment = segment
