@@ -111,7 +111,7 @@ Click the menu bar icon, then **Settings…**.
 - **Feedback:** how strong the tick feels, and where the level bar shows.
 - **General:** **Launch at login**, and how often MacPad+ looks for updates.
 
-The corner actions are Mute, Toggle mic, Next output, Mission Control, Show Desktop, Screen saver, Screenshot, Lock screen, Sleep Mac, Shortcut, Key combo and Open app. The top-right corner mutes by default.
+The corner actions are Mute, Toggle mic, Next output, Mission Control, Show Desktop, Screen saver, Screenshot, Lock screen, Sleep Mac, Shortcut, Key combo and Open app. By default, the top-left corner sleeps the Mac, the top-right corner starts the screen saver, the bottom-right corner locks the screen, and the bottom-left corner does nothing. Edges are 9% wide and the active area is the full edge.
 
 Hold Shift and Option while you slide to move in small steps.
 

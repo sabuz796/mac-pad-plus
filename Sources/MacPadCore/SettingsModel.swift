@@ -210,7 +210,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public static let skipChoices = [10, 15, 30]
 
     public init() {
-        edgeWidth = 0.05
+        edgeWidth = 0.09
         activeHeight = 1
         swapSides = false
         requireModifier = false
@@ -225,7 +225,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         muteBuzz = true
         mediaStripEnabled = true
         skipSeconds = 10
-        cornerActions = ["topRight": .mute]
+        cornerActions = ["topLeft": .sleepDisplay, "topRight": .screenSaver, "bottomRight": .lock]
         shortcutName = ""
         appPath = ""
         keyComboKeyCode = 0

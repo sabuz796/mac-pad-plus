@@ -18,10 +18,11 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(decoded, AppSettings())
     }
 
-    func testCornerActionDefaultsToTopRightMute() throws {
-        let data = Data("{}".utf8)
-        let decoded = try JSONDecoder().decode(AppSettings.self, from: data)
-        XCTAssertEqual(decoded.cornerActions, ["topRight": .mute])
+    func testFreshInstallDefaults() throws {
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        XCTAssertEqual(decoded.cornerActions, ["topLeft": .sleepDisplay, "topRight": .screenSaver, "bottomRight": .lock])
+        XCTAssertEqual(decoded.edgeWidth, 0.09)
+        XCTAssertEqual(decoded.activeHeight, 1)
     }
 
     func testKeyboardEdgeDefaultsOn() throws {
