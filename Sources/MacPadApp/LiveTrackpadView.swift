@@ -270,7 +270,7 @@ struct LiveTrackpadView: View {
 
     /// The same range and rounding as the Edge width slider.
     static func clampWidth(_ value: Float) -> Float {
-        (min(max(value, 0.03), 0.15) * 100).rounded() / 100
+        (min(max(value, AppSettings.edgeWidthRange.lowerBound), AppSettings.edgeWidthRange.upperBound) * 100).rounded() / 100
     }
 
     /// Where a side slide can start, the same band the gesture engine uses.

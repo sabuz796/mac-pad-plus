@@ -227,7 +227,7 @@ struct SettingsView: View {
                             // Rounded here, not with step:, which draws a tick per step.
                             set: { store.settings.edgeWidth = Float(($0 * 100).rounded() / 100) }
                         ),
-                        in: 0.03...0.15
+                        in: Double(AppSettings.edgeWidthRange.lowerBound)...Double(AppSettings.edgeWidthRange.upperBound)
                     )
                     .labelsHidden()
 
@@ -452,7 +452,7 @@ struct SettingsView: View {
                                 get: { store.settings.hudDuration },
                                 set: { store.settings.hudDuration = ($0 * 10).rounded() / 10 }
                             ),
-                            in: 0.4...2.0
+                            in: AppSettings.hudDurationRange
                         )
                             .labelsHidden()
                         Text("\(String(format: "%.1f", store.settings.hudDuration)) s")

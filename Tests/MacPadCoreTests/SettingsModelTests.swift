@@ -222,6 +222,18 @@ final class NewSettingsTests: XCTestCase {
         XCTAssertEqual(decoded.bottomActiveWidth, 1)
     }
 
+    func testHandEditedEdgeWidthAndHudDurationAreClamped() throws {
+        func decode(_ json: String) throws -> AppSettings {
+            try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        }
+        let high = try decode(#"{"edgeWidth": 0.6, "hudDuration": 99}"#)
+        XCTAssertEqual(high.edgeWidth, AppSettings.edgeWidthRange.upperBound)
+        XCTAssertEqual(high.hudDuration, AppSettings.hudDurationRange.upperBound)
+        let low = try decode(#"{"edgeWidth": 0, "hudDuration": -1}"#)
+        XCTAssertEqual(low.edgeWidth, AppSettings.edgeWidthRange.lowerBound)
+        XCTAssertEqual(low.hudDuration, AppSettings.hudDurationRange.lowerBound)
+    }
+
     func testStripAreaPresets() {
         XCTAssertEqual(StripArea.allCases.map(\.share), [1, 0.75, 0.5])
         XCTAssertEqual(StripArea.preset(for: 0.75), .middleThreeQuarters)

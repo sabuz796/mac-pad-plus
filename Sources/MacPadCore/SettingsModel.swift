@@ -181,6 +181,9 @@ public enum KeyComboRule {
 }
 
 public struct AppSettings: Codable, Equatable, Sendable {
+    public static let edgeWidthRange: ClosedRange<Float> = 0.03...0.15
+    public static let hudDurationRange: ClosedRange<Double> = 0.4...2.0
+
     public var edgeWidth: Float
     /// Share of the side edges, from the bottom, where a slide can start.
     public var activeHeight: Float
@@ -281,7 +284,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = AppSettings()
-        edgeWidth = try container.decodeIfPresent(Float.self, forKey: .edgeWidth) ?? defaults.edgeWidth
+        // Hand edits could cover the pad with side zones, so the width is clamped.
+        let width = try container.decodeIfPresent(Float.self, forKey: .edgeWidth) ?? defaults.edgeWidth
+        edgeWidth = min(max(width, Self.edgeWidthRange.lowerBound), Self.edgeWidthRange.upperBound)
         // settings.json can be edited by hand, so the height is clamped.
         let legacy = try decoder.container(keyedBy: LegacyKeys.self)
         let oldArea = try legacy.decodeIfPresent(String.self, forKey: .activeArea).flatMap(ActiveArea.init(rawValue:))
@@ -296,7 +301,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         keyboardEdgeEnabled = try container.decodeIfPresent(Bool.self, forKey: .keyboardEdgeEnabled) ?? defaults.keyboardEdgeEnabled
         haptics = try container.decodeIfPresent(HapticStrength.self, forKey: .haptics) ?? defaults.haptics
         hudEnabled = try container.decodeIfPresent(Bool.self, forKey: .hudEnabled) ?? defaults.hudEnabled
-        hudDuration = try container.decodeIfPresent(Double.self, forKey: .hudDuration) ?? defaults.hudDuration
+        let duration = try container.decodeIfPresent(Double.self, forKey: .hudDuration) ?? defaults.hudDuration
+        hudDuration = min(max(duration, Self.hudDurationRange.lowerBound), Self.hudDurationRange.upperBound)
         // Decoded as text, so a value from another build falls back alone.
         hudPosition = try container.decodeIfPresent(String.self, forKey: .hudPosition)
             .flatMap(HUDPosition.init(rawValue:)) ?? defaults.hudPosition
