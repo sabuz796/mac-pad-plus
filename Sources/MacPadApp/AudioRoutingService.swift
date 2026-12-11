@@ -225,11 +225,11 @@ final class AudioRoutingService {
 /// Mute and volume for one scope (input or output). Some devices expose
 /// them per channel only, with no master, so every real channel counts.
 enum AudioChannels {
-    /// The master, then every channel the device has in this scope.
-    private static func elements(device: AudioDeviceID, scope: AudioObjectPropertyScope) -> [AudioObjectPropertyElement] {
-        // A mono device has one channel; asking for a second would read as a failed write.
-        let count = max(channelCount(device: device, scope: scope), 1)
-        return [kAudioObjectPropertyElementMain] + (1...count).map { AudioObjectPropertyElement($0) }
+    /// Every channel of the device in this scope. When the layout cannot be
+    /// read, try channels 1 and 2; a mono device has one, so no false failed write.
+    private static func channels(device: AudioDeviceID, scope: AudioObjectPropertyScope) -> [AudioObjectPropertyElement] {
+        let count = channelCount(device: device, scope: scope)
+        return (1...(count == 0 ? 2 : count)).map { AudioObjectPropertyElement($0) }
     }
 
     private static func channelCount(device: AudioDeviceID, scope: AudioObjectPropertyScope) -> Int {
@@ -254,13 +254,16 @@ enum AudioChannels {
         device: AudioDeviceID,
         initial: T
     ) -> T? {
-        for element in elements(device: device, scope: scope) {
+        func get(_ element: AudioObjectPropertyElement) -> T? {
             var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: element)
             var value = initial
             var size = UInt32(MemoryLayout<T>.size)
-            if AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr {
-                return value
-            }
+            return AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr ? value : nil
+        }
+        // The master first: it skips the channel-count lookup on the common path.
+        if let value = get(kAudioObjectPropertyElementMain) { return value }
+        for element in channels(device: device, scope: scope) {
+            if let value = get(element) { return value }
         }
         return nil
     }
@@ -274,18 +277,13 @@ enum AudioChannels {
         device: AudioDeviceID,
         value: T
     ) -> Bool {
-        var wroteAll = true
-        for (index, element) in elements(device: device, scope: scope).enumerated() {
+        func set(_ element: AudioObjectPropertyElement) -> Bool {
             var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: element)
             var newValue = value
-            if AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<T>.size), &newValue) == noErr {
-                if index == 0 {
-                    return true
-                }
-            } else if index > 0 {
-                wroteAll = false
-            }
+            return AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<T>.size), &newValue) == noErr
         }
-        return wroteAll
+        if set(kAudioObjectPropertyElementMain) { return true }
+        // map first: allSatisfy alone stops at the first failure and skips the other channels.
+        return channels(device: device, scope: scope).map(set).allSatisfy { $0 }
     }
 }
