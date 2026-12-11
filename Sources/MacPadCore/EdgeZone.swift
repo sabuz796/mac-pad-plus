@@ -82,14 +82,26 @@ public struct EdgeZone: Equatable, Sendable {
         self.init(width: width, activeHeight: activeArea.maxY, cornerSize: cornerSize)
     }
 
+    /// Free pad between a corner and a side slide, so a corner tap that
+    /// lands a little off never starts a slide.
+    public static let cornerGap: Float = 0.04
+
+    /// Where a side slide can start, from the bottom of the pad: above the
+    /// bottom corner, up to the active height but below the top corner. The
+    /// Settings map draws its rails over this band.
+    public var sideBand: ClosedRange<Float> {
+        let low = cornerSize + Self.cornerGap
+        return low...max(low, min(activeHeight, 1 - cornerSize - Self.cornerGap))
+    }
+
     public func edge(at point: CGPoint) -> Edge? {
         let x = Float(point.x)
         let y = Float(point.y)
 
-        if x <= width, y <= activeHeight {
+        if x <= width, sideBand.contains(y) {
             return .left
         }
-        if x >= 1 - width, y <= activeHeight {
+        if x >= 1 - width, sideBand.contains(y) {
             return .right
         }
         if y >= 1 - width {

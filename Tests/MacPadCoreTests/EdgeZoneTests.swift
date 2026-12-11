@@ -22,11 +22,27 @@ final class EdgeZoneTests: XCTestCase {
         XCTAssertNil(zone.corner(at: CGPoint(x: 0.5, y: 0.98)))
     }
 
-    func testEdgeChecksLeftBeforeBottom() {
-        // edge() tests left before bottom, so a point in both zones reads as
-        // left. The engine asks corner() first, so the ordering only shows
-        // in a direct edge() call.
-        XCTAssertEqual(zone.edge(at: CGPoint(x: 0.02, y: 0.02)), .left)
+    // A side slide starts only between the corners, with a gap above and
+    // below them, so a corner tap never starts a slide and the map's rails
+    // stop short of the corner dots. Wide edges reach past the corner's x.
+    func testSideEdgesLeaveRoomForCorners() {
+        let wide = EdgeZone(width: 0.12, activeHeight: 1)
+        XCTAssertNotEqual(wide.edge(at: CGPoint(x: 0.1, y: 0.05)), .left)
+        XCTAssertNotEqual(wide.edge(at: CGPoint(x: 0.1, y: 0.10)), .left)
+        XCTAssertEqual(wide.edge(at: CGPoint(x: 0.1, y: 0.13)), .left)
+        XCTAssertEqual(wide.edge(at: CGPoint(x: 0.95, y: 0.87)), .right)
+        XCTAssertNotEqual(wide.edge(at: CGPoint(x: 0.95, y: 0.90)), .right)
+        // Below the side band the point belongs to the bottom strip.
+        XCTAssertEqual(zone.edge(at: CGPoint(x: 0.02, y: 0.02)), .bottom)
+    }
+
+    func testSideBandIsWhatTheMapDraws() {
+        let gap = EdgeZone.cornerGap
+        XCTAssertEqual(EdgeZone(activeHeight: 1).sideBand.lowerBound, 0.08 + gap, accuracy: 0.0001)
+        XCTAssertEqual(EdgeZone(activeHeight: 1).sideBand.upperBound, 0.92 - gap, accuracy: 0.0001)
+        XCTAssertEqual(EdgeZone(activeHeight: 0.5).sideBand.upperBound, 0.5)
+        // Never empty, so the map always has a rail to draw.
+        XCTAssertEqual(EdgeZone(activeHeight: 0.05).sideBand.upperBound, EdgeZone(activeHeight: 0.05).sideBand.lowerBound)
     }
 
     func testActiveAreaLimitsSidesButNotTopBottom() {

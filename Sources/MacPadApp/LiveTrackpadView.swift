@@ -68,14 +68,14 @@ struct LiveTrackpadView: View {
                     handleLabel(
                         percent >= 100 ? "Full" : "\(percent)%",
                         x: railX(.left, size: size) + 24,
-                        y: Self.railInset + railLength(size) * (1 - activeShare)
+                        y: viewY(band.upperBound, size)
                     )
                 }
                 if edgeWidth != nil {
                     handleLabel(
                         "\(Int((widthShare * 100).rounded()))%",
                         x: size.width * widthShare + 18,
-                        y: size.height - size.height * activeShare / 2 + 16
+                        y: viewY((band.lowerBound + band.upperBound) / 2, size) + 16
                     )
                 }
 
@@ -120,7 +120,7 @@ struct LiveTrackpadView: View {
         let tint = isBrightness ? Self.yellow : Color.primary
         let live = liveEdge == edge
         let width: CGFloat = 9
-        let height = max(railLength(size) * activeShare, 20)
+        let height = max(size.height * (band.upperBound - band.lowerBound), 20)
         let x = railX(edge, size: size)
 
         return pick(.edge(edge), label: "\(edge == .left ? "Left" : "Right") edge, \(isBrightness ? "brightness" : "volume")") {
@@ -135,20 +135,21 @@ struct LiveTrackpadView: View {
             .overlay(ring(on: isSelected(.edge(.left)) || isSelected(.edge(.right)), radius: width / 2 + 3))
             .shadow(color: Color.accentColor.opacity(live ? 0.9 : 0), radius: 6)
             .scaleEffect(x: live ? 1.25 : 1, y: 1)
-            .frame(width: max(26, width + 10), height: height + 12)
+            .frame(width: max(26, width + 10), height: height + 4)
         }
-        .position(x: x, y: size.height - Self.railInset - height / 2)
+        .position(x: x, y: viewY(band.lowerBound, size) - height / 2)
         .animation(reduceMotion || dragging ? nil : Motion.glide, value: activeShare)
     }
 
     /// The part of the edge above the active area, faint and dashed: a
     /// finger that lands there moves the pointer, not the level.
     private func inactivePart(_ edge: MacPadCore.Edge, size: CGSize) -> some View {
-        let gap = railLength(size) * (1 - activeShare) - 6
+        let top = viewY(Self.bandTop, size)
+        let gap = viewY(band.upperBound, size) - top - 6
         return Capsule()
             .strokeBorder(Color.primary.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
             .frame(width: 9, height: max(gap, 0))
-            .position(x: railX(edge, size: size), y: Self.railInset + max(gap, 0) / 2)
+            .position(x: railX(edge, size: size), y: top + max(gap, 0) / 2)
             .opacity(gap > 4 ? 1 : 0)
             .animation(reduceMotion || dragging ? nil : Motion.glide, value: activeShare)
             .accessibilityHidden(true)
@@ -161,7 +162,8 @@ struct LiveTrackpadView: View {
     private func zones(size: CGSize) -> some View {
         let side = size.width * widthShare
         let strip = size.height * widthShare
-        let band = size.height * activeShare
+        let bandHeight = size.height * (band.upperBound - band.lowerBound)
+        let bandMid = viewY((band.lowerBound + band.upperBound) / 2, size)
         let corner = size.width * 0.08
         let line = Color.accentColor.opacity(0.55)
         let outline = { (width: CGFloat, height: CGFloat) in
@@ -170,8 +172,8 @@ struct LiveTrackpadView: View {
                 .frame(width: max(width - 4, 0), height: max(height - 4, 0))
         }
         return ZStack {
-            outline(side, band).position(x: side / 2, y: size.height - band / 2)
-            outline(side, band).position(x: size.width - side / 2, y: size.height - band / 2)
+            outline(side, bandHeight).position(x: side / 2, y: bandMid)
+            outline(side, bandHeight).position(x: size.width - side / 2, y: bandMid)
             outline(size.width - 2 * corner, strip).position(x: size.width / 2, y: strip / 2)
                 .opacity(0.6)
             outline(size.width - 2 * corner, strip).position(x: size.width / 2, y: size.height - strip / 2)
@@ -199,7 +201,7 @@ struct LiveTrackpadView: View {
     private func widthHandle(_ edge: MacPadCore.Edge, size: CGSize) -> some View {
         let side = size.width * widthShare
         let x = edge == .left ? side : size.width - side
-        let y = size.height - size.height * activeShare / 2
+        let y = viewY((band.lowerBound + band.upperBound) / 2, size)
         let percent = Int((widthShare * 100).rounded())
 
         return Circle()
@@ -246,10 +248,19 @@ struct LiveTrackpadView: View {
         (min(max(value, 0.03), 0.15) * 100).rounded() / 100
     }
 
-    private static let railInset: CGFloat = 8
+    /// Where a side slide can start, the same band the gesture engine uses.
+    private var band: ClosedRange<CGFloat> {
+        let range = EdgeZone(width: Float(widthShare), activeHeight: Float(activeShare)).sideBand
+        return CGFloat(range.lowerBound)...CGFloat(range.upperBound)
+    }
 
-    private func railLength(_ size: CGSize) -> CGFloat {
-        size.height - 2 * Self.railInset
+    /// The top of the band with the full edge active.
+    private static let bandTop = CGFloat(EdgeZone(activeHeight: 1).sideBand.upperBound)
+
+    /// The map's spot for a height on the pad, 0 at the bottom: to scale,
+    /// so the rails and the corner dots sit where they work on the pad.
+    private func viewY(_ y: CGFloat, _ size: CGSize) -> CGFloat {
+        size.height * (1 - y)
     }
 
     private func railX(_ edge: MacPadCore.Edge, size: CGSize) -> CGFloat {
@@ -298,8 +309,11 @@ struct LiveTrackpadView: View {
 
     private func cornerDot(_ corner: Corner, size: CGSize) -> some View {
         let action = settings.cornerActions[corner.rawValue]
-        let x: CGFloat = corner == .topLeft || corner == .bottomLeft ? 27 : size.width - 27
-        let y: CGFloat = corner == .topLeft || corner == .topRight ? 23 : size.height - 23
+        // In the corner square itself (8% of the pad each way), clear of
+        // the rails, which start a gap past it.
+        let inset = CGFloat(EdgeZone().cornerSize) / 2
+        let x = corner == .topLeft || corner == .bottomLeft ? size.width * inset : size.width * (1 - inset)
+        let y = corner == .topLeft || corner == .topRight ? max(size.height * inset, 11) : size.height - max(size.height * inset, 11)
         let symbol = action?.symbolName ?? (isEditing ? "plus" : nil)
 
         return pick(.corner(corner), label: "\(corner.displayName) corner, \(action?.displayName ?? "no action")") {
@@ -308,13 +322,13 @@ struct LiveTrackpadView: View {
                 Circle().strokeBorder(Color.primary.opacity(action == nil ? 0.18 : 0), lineWidth: 1)
                 if let symbol {
                     Image(systemName: symbol)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 8, weight: .bold))
                         .foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 22, height: 22)
-            .overlay(ring(on: isSelected(.corner(corner)), radius: 14))
-            .frame(width: 30, height: 30)
+            .frame(width: 16, height: 16)
+            .overlay(ring(on: isSelected(.corner(corner)), radius: 11))
+            .frame(width: 24, height: 24)
         }
         .popover(
             isPresented: Binding(
@@ -336,10 +350,8 @@ struct LiveTrackpadView: View {
     /// The top of the active area, dragged up and down the rail. It snaps to
     /// the presets, and the arrow keys move it in 5% steps.
     private func areaHandle(_ edge: MacPadCore.Edge, size: CGSize) -> some View {
-        let height = railLength(size)
-        let railTop = Self.railInset
         let x = railX(edge, size: size)
-        let y = railTop + height * (1 - activeShare)
+        let y = viewY(band.upperBound, size)
         let percent = Int((activeShare * 100).rounded())
 
         return Circle()
@@ -359,8 +371,10 @@ struct LiveTrackpadView: View {
                         if !dragging {
                             withAnimation(reduceMotion ? nil : Motion.knob) { dragging = true }
                         }
-                        let share = 1 - (drag.location.y - railTop) / height
-                        activeHeight?.wrappedValue = ActiveArea.snap(Float(share))
+                        // The band stops below the top corner, so the top of
+                        // the drag is the full edge.
+                        let share = 1 - drag.location.y / size.height
+                        activeHeight?.wrappedValue = share >= Self.bandTop ? 1 : ActiveArea.snap(Float(share))
                     }
                     .onEnded { _ in
                         withAnimation(reduceMotion ? nil : Motion.knob) { dragging = false }

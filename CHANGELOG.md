@@ -10,6 +10,7 @@ All notable changes to MacPad+ are listed here.
 - The Side edges settings (Active area, Swap sides) stay below the map whatever part of it you click.
 - Brightness, volume and the keyboard light move from their current level. At 50%, a slide up goes above 50% and a slide down goes below it, at the same speed wherever your finger lands on the edge.
 - The Settings map stays clean: at rest it shows only the rails and the numbers. Point at it and thin outlines show each edge zone to scale, with dot handles and their values to drag the active area and the edge width.
+- Corners have their own room. A side slide starts only between the corners, with a small gap above and below them, so a corner tap that lands a little off never starts a slide. The map draws the rails over exactly that part and the corner buttons inside the corners, apart from the rails.
 - The maps are live: while the panel, Settings or onboarding is open, the rails and numbers follow brightness and volume changes from keys and Control Center.
 - Require a key: pick which key to hold, Fn or Option (the default), Fn, Option, Control, Command or Shift. It stays off by default.
 
