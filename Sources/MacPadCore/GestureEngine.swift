@@ -37,11 +37,6 @@ public final class GestureEngine {
     /// Where the finger of the current slide is now, or nil with no slide.
     public private(set) var slideY: Float?
 
-    /// Where the finger of the current slide landed, or nil with no slide.
-    public var slideStartY: Float? {
-        if case .tracking(let tracked) = state { return Float(tracked.start.y) }
-        return nil
-    }
     private var lastTypingTime: Double = -.infinity
     private var pendingCornerTap: (corner: Corner, contactID: Int32, beganTime: Double, lastSeenTime: Double, point: CGPoint)?
     private var lastBottomTapTime: Double = -.infinity

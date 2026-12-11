@@ -54,33 +54,6 @@ final class ValueMapperTests: XCTestCase {
     }
 }
 
-final class SlideRoomTests: XCTestCase {
-    private let mapper = ValueMapper()
-
-    func testLowStartCanStillSlideToZero() {
-        // A slide that starts low in a Lower 1/4 area: the room left below,
-        // after the warm-up and the edge margin, must take the level to 0.
-        let room = 0.2 - 0.05 - ValueMapper.edgeMargin
-        XCTAssertEqual(mapper.value(start: 0.8, delta: -room, fine: false, startY: 0.2, warmupDistance: 0.05), 0, accuracy: 0.001)
-        // Halfway down the room is halfway to 0.
-        XCTAssertEqual(mapper.value(start: 0.8, delta: -room / 2, fine: false, startY: 0.2, warmupDistance: 0.05), 0.4, accuracy: 0.001)
-    }
-
-    func testHighStartCanStillSlideToFull() {
-        let room = 1 - 0.85 - 0.05 - ValueMapper.edgeMargin
-        XCTAssertEqual(mapper.value(start: 0.1, delta: room, fine: false, startY: 0.85, warmupDistance: 0.05), 1, accuracy: 0.001)
-    }
-
-    func testRoomySlideKeepsTheNormalRate() {
-        XCTAssertEqual(mapper.value(start: 0.5, delta: 0.1, fine: false, startY: 0.5, warmupDistance: 0.05), 0.64, accuracy: 0.001)
-        XCTAssertEqual(mapper.value(start: 0.5, delta: -0.1, fine: false, startY: 0.5, warmupDistance: 0.05), 0.36, accuracy: 0.001)
-    }
-
-    func testPreciseSlideKeepsItsRate() {
-        XCTAssertEqual(mapper.value(start: 0.8, delta: -0.1, fine: true, startY: 0.2, warmupDistance: 0.05), 0.751, accuracy: 0.001)
-    }
-}
-
 final class FingerPositionTests: XCTestCase {
     private let mapper = ValueMapper()
 

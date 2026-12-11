@@ -126,21 +126,6 @@ public enum CornerAction: String, CaseIterable, Codable, Hashable, Sendable {
     }
 }
 
-/// How a side slide sets brightness and volume.
-public enum SlideStyle: String, CaseIterable, Codable, Hashable, Sendable {
-    /// The finger's spot on the edge is the level: bottom 0, top full.
-    case fingerPosition
-    /// The level moves from where it is by how far the finger moves.
-    case fromCurrent
-
-    public var displayName: String {
-        switch self {
-        case .fingerPosition: return "Finger position"
-        case .fromCurrent: return "From current level"
-        }
-    }
-}
-
 /// The key that must be held while Require a key is on.
 public enum RequiredKey: String, CaseIterable, Codable, Hashable, Sendable {
     case fnOrOption
@@ -199,7 +184,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var edgeWidth: Float
     /// Share of the side edges, from the bottom, where a slide can start.
     public var activeHeight: Float
-    public var slideStyle: SlideStyle
     public var swapSides: Bool
     public var requireModifier: Bool
     public var requiredKey: RequiredKey
@@ -228,7 +212,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public init() {
         edgeWidth = 0.05
         activeHeight = 1
-        slideStyle = .fingerPosition
         swapSides = false
         requireModifier = false
         requiredKey = .fnOrOption
@@ -254,7 +237,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case edgeWidth
         case activeHeight
-        case slideStyle
         case swapSides
         case requireModifier
         case requiredKey
@@ -291,8 +273,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
         let oldArea = try legacy.decodeIfPresent(String.self, forKey: .activeArea).flatMap(ActiveArea.init(rawValue:))
         let height = try container.decodeIfPresent(Float.self, forKey: .activeHeight) ?? oldArea?.maxY ?? defaults.activeHeight
         activeHeight = min(max(height, ActiveArea.minimumHeight), 1)
-        slideStyle = try container.decodeIfPresent(String.self, forKey: .slideStyle)
-            .flatMap(SlideStyle.init(rawValue:)) ?? defaults.slideStyle
         swapSides = try container.decodeIfPresent(Bool.self, forKey: .swapSides) ?? defaults.swapSides
         requireModifier = try container.decodeIfPresent(Bool.self, forKey: .requireModifier) ?? defaults.requireModifier
         requiredKey = try container.decodeIfPresent(String.self, forKey: .requiredKey)

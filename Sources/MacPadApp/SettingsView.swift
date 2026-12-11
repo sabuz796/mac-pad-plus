@@ -242,7 +242,7 @@ struct SettingsView: View {
         }
 
         // Always shown: hidden after a click on the top bar, bottom bar or a
-        // corner, Active area and Slide style were hard to find.
+        // corner, Active area was hard to find.
         sideEdgeInspector
 
         // These apply to every edge and corner, so every selection shows them.
@@ -309,25 +309,6 @@ struct SettingsView: View {
                 detail: "Use the left edge for volume and the right edge for brightness.",
                 isOn: $store.settings.swapSides
             )
-
-            LabeledContent {
-                SegmentPicker(
-                    title: "Slide style",
-                    options: SlideStyle.allCases,
-                    selection: $store.settings.slideStyle,
-                    label: { $0.displayName }
-                )
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Slide style")
-                    Text(store.settings.slideStyle == .fingerPosition
-                         ? "Bottom of the active area is 0%, the top is 100%."
-                         : "The level moves from where it is, as far as you slide.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
 
             LabeledContent {
                 // The presets and the map handle edit one value. A dragged

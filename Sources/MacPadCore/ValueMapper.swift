@@ -17,20 +17,6 @@ public struct ValueMapper: Sendable {
     /// A finger cannot reliably reach the very rim of the pad.
     public static let edgeMargin: Float = 0.03
 
-    /// A side slide that can always reach both ends. `startY` is where the
-    /// finger landed. When the room left on the pad in the slide's direction
-    /// is too short for the normal rate, as for a start low in a small active
-    /// area, the rate grows so the rim of the pad is the end of the level.
-    public func value(start: Float, delta: Float, fine: Bool, startY: Float, warmupDistance: Float) -> Float {
-        guard !fine else { return value(start: start, delta: delta, fine: true) }
-        let room = delta >= 0
-            ? 1 - startY - warmupDistance - Self.edgeMargin
-            : startY - warmupDistance - Self.edgeMargin
-        let needed = delta >= 0 ? 1 - start : start
-        let rate = max(sensitivity, needed / max(room, 0.02))
-        return min(max(start + delta * rate, 0), 1)
-    }
-
     /// The level for a finger at `y` on a side edge: the active area is the
     /// whole range, bottom 0 and top full, so a spot always means one level.
     public func position(y: Float, activeHeight: Float) -> Float {

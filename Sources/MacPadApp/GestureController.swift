@@ -52,7 +52,6 @@ final class GestureController {
     private var lastSystemValue: Float = -1
     private var lastSegment: Int = -1
     private var keyboardStep: Int = -1
-    private var slideStartY: Float = 0.5
     // The level a finger-position slide shows, eased toward the finger.
     private var glide: Float = 0
     private var keyboardTrusted = false
@@ -220,7 +219,6 @@ final class GestureController {
                 scheduleWatchdog()
                 let target = target(for: edge, settings: settings)
                 startValue = currentValue(for: target)
-                slideStartY = engine.slideStartY ?? 0.5
                 glide = startValue
                 if target == .keyboard {
                     keyboardStep = Int((startValue * Float(keyboardSteps)).rounded())
@@ -245,7 +243,9 @@ final class GestureController {
             }
             // Trackpad y grows upward. A positive delta increases the level.
             let value: Float
-            if settings.slideStyle == .fingerPosition, !isFine, let y = engine.slideY {
+            // The finger's spot is the level. Precise sliding moves from the
+            // current level in small steps instead.
+            if !isFine, let y = engine.slideY {
                 // Half the gap per frame: the first frame after the warm-up
                 // glides to the finger's spot instead of jumping, then the
                 // level stays within a frame or two of the finger.
@@ -254,13 +254,7 @@ final class GestureController {
                 if abs(target - glide) < 0.004 { glide = target }
                 value = glide
             } else {
-                value = mapper.value(
-                    start: startValue,
-                    delta: delta,
-                    fine: isFine,
-                    startY: slideStartY,
-                    warmupDistance: engine.warmupDistance
-                )
+                value = mapper.value(start: startValue, delta: delta, fine: isFine)
             }
             let systemValue = mapper.quantized(value, steps: smoothSteps)
 
