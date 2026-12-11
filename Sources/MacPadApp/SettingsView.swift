@@ -314,17 +314,22 @@ struct SettingsView: View {
         case .top, .bottom:
             let edge = selectedEdge
             Section(edge == .top ? "Top edge" : "Bottom edge") {
-                if edge == store.settings.keyboardEdge {
+                let isKeyboard = edge == store.settings.keyboardEdge
+                if isKeyboard {
                     keyboardRow
                 } else {
-                    mediaRows
+                    mediaRow
                 }
+                // Right under the edge's own row, so the swap is in view.
                 toggleRow(
                     "Swap top and bottom",
                     detail: "Use the top edge for media and the bottom edge for the keyboard light.",
                     isOn: $store.settings.swapTopBottom
                 )
                 stripAreaRow(edge == .top ? $store.settings.topActiveWidth : $store.settings.bottomActiveWidth)
+                if !isKeyboard, store.settings.mediaStripEnabled {
+                    videoSkipRow
+                }
             }
         }
     }
@@ -344,29 +349,29 @@ struct SettingsView: View {
         )
     }
 
-    @ViewBuilder
-    private var mediaRows: some View {
+    private var mediaRow: some View {
         gestureRow(
             "playpause.fill",
             "Media",
             detail: "While something plays, swipe for the next or previous track, or to skip on YouTube. Double-tap to play or pause.",
             isOn: $store.settings.mediaStripEnabled
         )
-        if store.settings.mediaStripEnabled {
-            LabeledContent {
-                SegmentPicker(
-                    title: "Video skip",
-                    options: AppSettings.skipChoices,
-                    selection: $store.settings.skipSeconds,
-                    label: { "\($0) s" }
-                )
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Video skip")
-                    Text("How far a swipe jumps in a YouTube video.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+    }
+
+    private var videoSkipRow: some View {
+        LabeledContent {
+            SegmentPicker(
+                title: "Video skip",
+                options: AppSettings.skipChoices,
+                selection: $store.settings.skipSeconds,
+                label: { "\($0) s" }
+            )
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Video skip")
+                Text("How far a swipe jumps in a YouTube video.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
     }

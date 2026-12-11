@@ -311,28 +311,35 @@ struct LiveTrackpadView: View {
         // A narrower active area draws a shorter bar.
         let share = CGFloat(edge == .top ? settings.topActiveWidth : settings.bottomActiveWidth)
         let width = size.width * (isKeyboard ? 0.56 : 0.36) * share
-        return ZStack {
-            pick(.edge(edge), label: label + (on ? "" : ", off")) {
-                Capsule()
-                    .fill(on ? Color.secondary : Color.primary.opacity(0.12))
-                    .frame(width: width, height: 4)
-                    .shadow(color: Color.accentColor.opacity(live ? 0.9 : 0), radius: 6)
-                    .frame(width: width, height: 22)
+        let bar = Capsule()
+            .fill(on ? Color.secondary : Color.primary.opacity(0.12))
+            .frame(width: width, height: 4)
+            .shadow(color: Color.accentColor.opacity(live ? 0.9 : 0), radius: 6)
+            .frame(width: width, height: 22)
+        // The bar alone did not say what it does.
+        let name = Label(
+            (isKeyboard ? "Keyboard" : "Media") + (on ? "" : " · Off"),
+            systemImage: isKeyboard ? "keyboard" : "playpause.fill"
+        )
+        .font(.system(size: 10, weight: .medium))
+        .foregroundStyle(.secondary)
+        .opacity(on ? 1 : 0.6)
+        .frame(height: 12)
+        .accessibilityHidden(true)
+        // One target for the bar and its name: a click on the name selects
+        // the edge too, so its settings are easy to find.
+        return pick(.edge(edge), label: label + (on ? "" : ", off")) {
+            VStack(spacing: 0) {
+                if edge == .top {
+                    bar
+                    name
+                } else {
+                    name
+                    bar
+                }
             }
-            .position(x: size.width / 2, y: edge == .top ? 10.5 : size.height - 10.5)
-
-            // The bar alone did not say what it does.
-            Label(
-                (isKeyboard ? "Keyboard" : "Media") + (on ? "" : " · Off"),
-                systemImage: isKeyboard ? "keyboard" : "playpause.fill"
-            )
-            .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(.secondary)
-            .opacity(on ? 1 : 0.6)
-            .accessibilityHidden(true)
-            .allowsHitTesting(false)
-            .position(x: size.width / 2, y: edge == .top ? 27 : size.height - 27)
         }
+        .position(x: size.width / 2, y: edge == .top ? 17 : size.height - 17)
     }
 
     private func cornerDot(_ corner: Corner, size: CGSize) -> some View {
