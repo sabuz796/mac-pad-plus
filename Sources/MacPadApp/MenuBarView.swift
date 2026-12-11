@@ -63,9 +63,9 @@ struct MenuBarView: View {
         if !trackpadReady {
             detail = model.lastError ?? "MacPad+ cannot read the trackpad."
         } else if model.permissionRequested {
-            detail = "Turn on MacPad+ in the list. This panel updates by itself."
+            detail = "Turn on MacPad+ under Privacy & Security > Accessibility."
         } else {
-            detail = "Corner actions, media keys and the typing guard need Accessibility."
+            detail = "Corner actions, the media strip, the typing guard and the pointer freeze need Accessibility."
         }
 
         // Orange marks only the icon; the text stays primary and secondary so
@@ -84,15 +84,19 @@ struct MenuBarView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                HStack(spacing: 10) {
-                    setupStep(1, "Trackpad", done: trackpadReady)
-                    setupStep(2, "Accessibility", done: model.permissionGranted)
+                // No user step fixes the hardware, so the steps show only when
+                // the trackpad reads.
+                if trackpadReady {
+                    HStack(spacing: 10) {
+                        setupStep(1, "Trackpad", done: trackpadReady)
+                        setupStep(2, "Accessibility", done: model.permissionGranted)
+                    }
+                    .padding(.top, 2)
                 }
-                .padding(.top, 2)
 
                 Group {
                     if trackpadReady {
-                        Button("Open Privacy Settings") {
+                        Button("Open Accessibility Settings") {
                             model.onRequestPermission?()
                         }
                     } else {

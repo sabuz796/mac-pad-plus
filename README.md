@@ -96,7 +96,7 @@ You may see a line that starts with `warning: ad-hoc signed`. That is fine. It o
 
 A welcome window opens and walks you through setup.
 
-1. **Give it Accessibility access.** Click **Open System Settings**. In the list under Privacy & Security > Accessibility, turn on the switch next to MacPad+. Your Mac may ask for your password. Then go back to the welcome window.
+1. **Give it Accessibility access.** Click **Open Accessibility Settings**. In the list under Privacy & Security > Accessibility, turn on the switch next to MacPad+. Your Mac may ask for your password. Then go back to the welcome window.
 2. **Try it.** Slide along each edge. The window ticks off each one that works.
 
 Why Accessibility? It lets MacPad+ notice when you type, so a resting palm does not change the volume. It also lets MacPad+ press keys for you, for example for the keyboard light, Lock screen and Screenshot. The left and right edges work even without it.

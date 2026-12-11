@@ -148,7 +148,7 @@ struct OnboardingView: View {
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
                 .multilineTextAlignment(.center)
 
-            Text("It powers the typing guard, media keys, pointer freeze, and some corner actions.")
+            Text("Corner actions, the media strip, the typing guard and the pointer freeze need it.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 440)
@@ -159,7 +159,7 @@ struct OnboardingView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                OnboardingPrimaryButton(title: "Open System Settings") {
+                OnboardingPrimaryButton(title: "Open Accessibility Settings") {
                     permission.request()
                 }
 
@@ -170,7 +170,7 @@ struct OnboardingView: View {
             }
 
             // The privacy promise stays, as one quiet line under the action.
-            Text("Edge slides work without it. MacPad+ reads a key combo only when you record one, and never looks at your screen.")
+            Text("Without it, edge slides still change levels, but the pointer moves while you slide. MacPad+ reads a key combo only when you record one, and never looks at your screen.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

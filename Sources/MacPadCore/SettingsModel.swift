@@ -119,7 +119,7 @@ public enum CornerAction: String, CaseIterable, Codable, Hashable, Sendable {
         case .muteMicrophone: return "mic.slash.fill"
         case .nextOutput: return "hifispeaker.fill"
         case .missionControl: return "rectangle.3.group"
-        case .screenSaver: return "moon.stars.fill"
+        case .screenSaver: return "sparkles.tv"
         case .showDesktop: return "menubar.dock.rectangle"
         case .openApp: return "arrow.up.forward.app"
         }

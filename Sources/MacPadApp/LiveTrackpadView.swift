@@ -28,6 +28,7 @@ struct LiveTrackpadView: View {
     @State private var draggingWidth = false
     @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     private static let yellow = Color(nsColor: .systemYellow)
 
@@ -65,16 +66,18 @@ struct LiveTrackpadView: View {
                     areaHandle(.left, size: size)
                     areaHandle(.right, size: size)
                     let percent = Int((activeShare * 100).rounded())
+                    // Above the handle, clear of the zone outline, and named,
+                    // so it does not read as a level.
                     handleLabel(
-                        percent >= 100 ? "Full" : "\(percent)%",
-                        x: railX(.left, size: size) + 24,
-                        y: viewY(band.upperBound, size)
+                        percent >= 100 ? "Area Full" : "Area \(percent)%",
+                        x: railX(.left, size: size) + 34,
+                        y: viewY(band.upperBound, size) - 13
                     )
                 }
                 if edgeWidth != nil {
                     handleLabel(
-                        "\(Int((widthShare * 100).rounded()))%",
-                        x: size.width * widthShare + 18,
+                        "Width \(Int((widthShare * 100).rounded()))%",
+                        x: size.width * widthShare + 34,
                         y: viewY((band.lowerBound + band.upperBound) / 2, size) + 16
                     )
                 }
@@ -127,12 +130,16 @@ struct LiveTrackpadView: View {
             ZStack(alignment: .bottom) {
                 Capsule().fill(Color.primary.opacity(0.12))
                 Capsule().fill(tint)
+                    // Yellow on a light grey track shows by hue only, so in
+                    // light mode its edge gets a line.
+                    .overlay(Capsule().strokeBorder(
+                        Color.primary.opacity(isBrightness && colorScheme == .light ? 0.35 : 0),
+                        lineWidth: 1
+                    ))
                     .frame(height: value <= 0 ? 0 : max(9, height * CGFloat(min(value, 1))))
             }
             .frame(width: width, height: height)
             .animation(reduceMotion ? nil : Motion.glide, value: value)
-            // Both rails share one inspector, so both show as selected.
-            .overlay(ring(on: isSelected(.edge(.left)) || isSelected(.edge(.right)), radius: width / 2 + 3))
             .shadow(color: Color.accentColor.opacity(live ? 0.9 : 0), radius: 6)
             .scaleEffect(x: live ? 1.25 : 1, y: 1)
             .frame(width: max(26, width + 10), height: height + 4)
@@ -171,8 +178,9 @@ struct LiveTrackpadView: View {
         let topInset = 1 - widthShare < band.upperBound ? max(corner, side) : corner
         let line = Color.accentColor
         let outline = { (width: CGFloat, height: CGFloat) in
-            // The radius of the inset shape: a larger one draws stray ticks.
-            Capsule(style: .continuous)
+            // Near-square like the engine's zones; a radius above half the
+            // inset shape would draw stray ticks.
+            RoundedRectangle(cornerRadius: min(6, max(min(width, height) - 4, 0) / 2), style: .continuous)
                 .strokeBorder(line, lineWidth: 1)
                 .frame(width: max(width - 4, 0), height: max(height - 4, 0))
         }
@@ -292,7 +300,6 @@ struct LiveTrackpadView: View {
                 Capsule()
                     .fill(on ? Color.secondary : Color.primary.opacity(0.12))
                     .frame(width: width, height: 4)
-                    .overlay(ring(on: isSelected(.edge(edge)), radius: 5))
                     .shadow(color: Color.accentColor.opacity(live ? 0.9 : 0), radius: 6)
                     .frame(width: width, height: 22)
             }
@@ -439,7 +446,9 @@ struct LiveTrackpadView: View {
     /// A plain part on the panel, or a button that selects it in Settings.
     @ViewBuilder
     private func pick(_ part: PadPart, label: String, @ViewBuilder content: () -> some View) -> some View {
-        if let selection {
+        // Only corners open something, so only corners are buttons; an edge
+        // that only drew a ring read as broken.
+        if let selection, case .corner = part {
             Button {
                 withAnimation(reduceMotion ? nil : Motion.snap) { selection.wrappedValue = part }
                 // Set here, not from the selection, so a second click on the same corner opens it again.
@@ -452,6 +461,8 @@ struct LiveTrackpadView: View {
             .accessibilityAddTraits(isSelected(part) ? .isSelected : [])
         } else {
             content()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label)
         }
     }
 

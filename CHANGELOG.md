@@ -21,6 +21,10 @@ All notable changes to MacPad+ are listed here.
 - A bottom swipe works only while something plays. Otherwise the HUD says "No media playing". Double-tap to play or pause still works anytime.
 
 ### Fixed
+- The Settings map's edges are no longer buttons that only drew a ring; only the corners open something. Hover outlines are near-square like the real zones, and their values read "Area 50%" and "Width 15%".
+- In light mode, the yellow brightness rail has a thin edge, so the level shows without color.
+- One name for the Accessibility button everywhere: "Open Accessibility Settings". The setup card says where to turn MacPad+ on, lists the same features as onboarding, and hides its steps when the trackpad itself fails. "Buzz on mute" is now "Firmer click on mute".
+- HUD messages sit next to their icon. Screen saver has its own icon, no longer a second moon.
 - HUD messages such as "Could not open Mission Control" or "Enable Accessibility" no longer cut off mid-word: the HUD grows with its text, and only a very long app name ends in "…".
 - The keyboard light HUD shows its percent, like brightness and volume.
 - The Settings map caption no longer says a click on an edge changes it. Corner buttons show their action when you point at them again.

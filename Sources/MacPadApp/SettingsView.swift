@@ -411,7 +411,7 @@ struct SettingsView: View {
                         .accessibilityHidden(true)
                     Text("\(action.displayName) needs Accessibility.")
                     Spacer(minLength: 0)
-                    Button("Open Settings") {
+                    Button("Open Accessibility Settings") {
                         model.onRequestPermission?()
                     }
                 }
@@ -466,8 +466,8 @@ struct SettingsView: View {
                 }
             }
             toggleRow(
-                "Buzz on mute",
-                detail: "A firmer click when you mute.",
+                "Firmer click on mute",
+                detail: "A stronger click when you mute.",
                 isOn: $store.settings.muteBuzz
             )
         }

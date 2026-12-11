@@ -41,7 +41,9 @@ final class HUDView: NSView {
 
         labelView.font = .systemFont(ofSize: 15, weight: .semibold)
         labelView.textColor = .white
-        labelView.alignment = .center
+        // Next to the icon: the HUD width follows the text, so centring
+        // left a wide gap after the icon.
+        labelView.alignment = .left
         labelView.backgroundColor = .clear
         labelView.isBordered = false
         labelView.isEditable = false
