@@ -4,6 +4,8 @@ All notable changes to MacPad+ are listed here.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-12
+
 ### Added
 - Swap top and bottom: put media on the top edge and the keyboard light on the bottom, where you push up to brighten it and pull down to dim it. The top and the bottom edge each get an Active area too: Full edge, Middle 3/4 or Middle 1/2, centered, so the ends do nothing. The map moves its labels and draws the active part. Click the top or bottom bar on the map, or its Keyboard or Media name, to find both options right under the edge's own row.
 - Drag the blue handle on a side rail of the Trackpad map to set the active area to any height. It snaps to the Full, 3/4, 1/2 and 1/4 presets. The map in the panel, in onboarding and in Settings shows the part that does nothing as a dashed outline.

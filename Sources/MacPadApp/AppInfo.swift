@@ -3,7 +3,7 @@ import Foundation
 enum AppInfo {
     static let version = Bundle.main.object(
         forInfoDictionaryKey: "CFBundleShortVersionString"
-    ) as? String ?? "0.1.0"
+    ) as? String ?? "0.1.1"
 
     static let repositoryURL = URL(string: "https://github.com/sabuz796/mac-pad-plus")!
     static let issuesURL = repositoryURL.appendingPathComponent("issues")
