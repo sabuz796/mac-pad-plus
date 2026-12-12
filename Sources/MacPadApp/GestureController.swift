@@ -198,14 +198,14 @@ final class GestureController {
         )
         let events = engine.process(frame: frame, fine: fine, edges: zone)
 
+        // A tap, a swipe, a double-tap or a second finger: whichever way the
+        // media touch ended, the pointer moves again. Before routing, so the
+        // release reaches main ahead of the slow browser lookups.
+        if mediaTouch, !engine.isTracking {
+            finish(cancelled: false)
+        }
         for event in events {
             route(event, settings: settings)
-        }
-        // A tap, a swipe, a double-tap or a second finger: whichever way the
-        // media touch ended, the pointer moves again.
-        if mediaTouch, !engine.isTracking {
-            mediaTouch = false
-            finish(cancelled: false)
         }
     }
 
@@ -693,6 +693,13 @@ final class GestureController {
         // The setter glides. The illumination keys move in 16 steps and stay
         // as the fallback for when macOS has turned the light off.
         if !keyboard.set(smooth), step != keyboardStep {
+            // Without Accessibility macOS drops the keys silently: block the
+            // rest of the slide, as .began does, so the HUD does not lie.
+            guard AXIsProcessTrusted() else {
+                keyboardTrusted = false
+                showPermissionNeeded(settings)
+                return
+            }
             let moves = step - keyboardStep
             for _ in 0..<abs(moves) {
                 keyboard.step(up: moves > 0)

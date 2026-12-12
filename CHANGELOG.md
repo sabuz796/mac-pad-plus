@@ -27,9 +27,10 @@ All notable changes to MacPad+ are listed here.
 
 ### Fixed
 - With Require a key on, the next touch is no longer lost. If you let go of the key while a finger rested on an edge, the next gesture, such as the first tap of a corner double-tap, did nothing.
-- After a media swipe or double-tap in a busy browser, the pointer no longer stays frozen for seconds. MacPad+ now waits at most 0.2 s for each answer from the browser.
+- After a media swipe or double-tap in a busy browser, the pointer no longer stays frozen for seconds. The pointer is released before MacPad+ asks the browser anything, and it waits at most 0.2 s for each answer.
 - Sleep Mac and Screen saver corners show "Could not sleep" or "Could not start screen saver" when the command fails. Before, the HUD said it worked.
 - Volume and mute on a sound output with no main volume control, such as some audio interfaces, now set every channel. Before, only the first two changed, so mute could leave channels 3 and up playing.
+- A keyboard light slide without Accessibility no longer shows a level the light did not reach. When macOS turns the light off mid-slide, MacPad+ shows "Enable Accessibility" instead.
 - A hand-edited settings.json can no longer set the edge width outside 3 to 15% or the HUD time outside 0.4 to 2 s. A width of 60% made almost every touch a brightness slide.
 - A bottom double-tap plays or pauses the YouTube or Facebook video in the browser tab in front. Before, the browser could send it to another tab that played media earlier, so with YouTube and Facebook both open the wrong video paused, and a Facebook tap could seem to miss. When Spotify, Music or another app is playing, the double-tap pauses that app as before. Facebook is found by the page address (reels, Watch and video pages), not the tab title; on the feed with nothing playing, the double-tap says "Nothing to play here" instead of starting a video in another tab.
 - A bottom swipe on a Facebook video or reel no longer shows "Next" or "Previous" when nothing changes. Facebook ignores the skip, so the swipe now shows "Can't skip here". Facebook is found by the page address, so a page that only mentions Facebook keeps Next and Previous. A music app playing behind the browser still gets Next and Previous. Needs macOS 14.2 or later; older macOS works as before.

@@ -226,10 +226,10 @@ final class AudioRoutingService {
 /// them per channel only, with no master, so every real channel counts.
 enum AudioChannels {
     /// Every channel of the device in this scope. When the layout cannot be
-    /// read, try channels 1 and 2; a mono device has one, so no false failed write.
+    /// read, channel 1 only: every device has it, so no false failed write.
     private static func channels(device: AudioDeviceID, scope: AudioObjectPropertyScope) -> [AudioObjectPropertyElement] {
         let count = channelCount(device: device, scope: scope)
-        return (1...(count == 0 ? 2 : count)).map { AudioObjectPropertyElement($0) }
+        return (1...max(count, 1)).map { AudioObjectPropertyElement($0) }
     }
 
     private static func channelCount(device: AudioDeviceID, scope: AudioObjectPropertyScope) -> Int {

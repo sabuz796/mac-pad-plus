@@ -24,7 +24,7 @@
 - The 13 corner actions of 2026-12-04 fired from real double-taps. Show Desktop and Open app are not yet tested by hand.
 
 ## Next
-0. Hand test the audit fixes (about 5 minutes): Require a key on, rest a finger on an edge with the key up, lift, then hold the key and double-tap a corner (must fire first time); volume slide and mute corner on the built-in speakers and one USB or Bluetooth output; mic mute corner; YouTube skip swipe in a busy browser (pointer comes back at once).
+0. Hand test the audit fixes (about 5 minutes): Require a key on, rest a finger on an edge with the key up, lift, then hold the key and double-tap a corner (must fire first time); volume slide and mute corner on the built-in speakers and one USB or Bluetooth output; mic mute corner (no "Could not toggle mic" on a mono USB mic); YouTube skip swipe in a busy browser (pointer comes back at once).
 - Not yet tested: a real Sparkle update. Release 0.1.1 with `Scripts/release.sh`, then check that 0.1.0 finds and installs it (public key in Info.plist, `SUPublicEDKey`). Expect Accessibility to drop (new ad-hoc identity); the setup card and the auto-install row tell users to remove and re-add MacPad+.
 1. Open a PR into main or release (ask first for each). The owner hand tested the live-map redesign, edge-end slides and the full hand-test list (slides, HUD, panel, Settings map, onboarding) on build 0387569, 2026-12-11: all works.
 2. Add screenshots or a short recording to the README. README.md is now the beginner guide; build, signing, release, test and architecture docs live in DEVELOPING.md.
