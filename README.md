@@ -139,7 +139,7 @@ MacPad+ can only change the built-in screen for now.
 
 ## Update it
 
-MacPad+ looks for a new version once a day and downloads it. A small window then asks you to relaunch. Click **Relaunch Now**, or click **Later** to be asked again the next day. If you quit MacPad+ first, the update installs then. Updates come without the Gatekeeper block. You can change all this in Settings > General.
+MacPad+ looks for a new version once a day and downloads it. A small window then asks you to relaunch. Click **Install and Relaunch**, or click **Later** to be asked again the next day. If you quit MacPad+ first, the update installs then. Updates come without the Gatekeeper block. You can change all this in Settings > General.
 
 **Coming from 0.1.1 or older? Turn Accessibility on again, one last time.** Newer versions are signed in a way that lets macOS recognize the next update as the same app. The panel shows a setup card if access is missing. To fix it:
 

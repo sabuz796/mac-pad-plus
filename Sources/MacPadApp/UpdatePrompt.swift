@@ -96,8 +96,8 @@ final class UpdatePrompt: NSObject, SPUUpdaterDelegate, @preconcurrency SPUStand
     ) -> Bool {
         offer = Offer(
             title: "MacPad+ \(item.displayVersionString) is ready",
-            detail: "Relaunch MacPad+ to finish the update. It takes a few seconds.",
-            button: "Relaunch Now",
+            detail: "MacPad+ installs the update and opens again. It takes a few seconds.",
+            button: "Install and Relaunch",
             action: immediateInstallHandler
         )
         show()

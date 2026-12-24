@@ -6,7 +6,7 @@ All notable changes to MacPad+ are listed here.
 
 ### Added
 - A media swipe also skips on websites other than YouTube. It presses the ← or → key in the page in front, so it works where the site uses those keys, and the site decides how far it jumps. It needs macOS 14.2 or newer, and sound only from that browser. Spotify, Apple Music and YouTube Music in the browser still change song. On Facebook it works on reels only, and follows the skip amount you picked for YouTube (15 seconds becomes 10).
-- A window tells you when a new version is ready: Relaunch Now finishes the update, Later asks again the next day. It opens in front of other apps without taking the keyboard. With Install updates automatically off, it says a version is available and opens the update window for you.
+- A window tells you when a new version is ready: Install and Relaunch finishes the update, Later asks again the next day. It opens in front of other apps without taking the keyboard. With Install updates automatically off, it says a version is available and opens the update window for you.
 
 ### Changed
 - Accessibility stays on after an update. Releases are now signed with one fixed certificate, so macOS recognizes each new version as the same app. Turn it on one last time after you update from 0.1.1 or older.
