@@ -48,8 +48,8 @@ public enum YouTubeTarget {
         return soundSources?.isEmpty == true ? .noTarget : nil
     }
 
-    /// Facebook's player has no seek keys and ignores the system skip, so a
-    /// swipe there does nothing and must not claim "Next". True only when all
+    /// Outside reels, Facebook's player has no seek keys and ignores the system
+    /// skip, so a swipe there does nothing and must not claim "Next". True only when all
     /// sound comes from the front browser, so a music app behind it still gets
     /// Next. `soundSources` holds bundle IDs, nil when macOS cannot tell.
     public static func cannotSkip(url: String?, browser: String, soundSources: [String]?) -> Bool {
@@ -58,6 +58,32 @@ public enum YouTubeTarget {
         }
         return soundSources.allSatisfy { isFrom(browser, $0) }
     }
+
+    /// Whether a swipe may press an arrow key in the page in front, which skips
+    /// in most web players (owner's choice: any site, not a list). No page says
+    /// whether it does, so this only rules out the known wrong cases.
+    public static func acceptsArrows(url: String?, focusedRole: String?, browser: String, soundSources: [String]?) -> Bool {
+        if let focusedRole, textRoles.contains(focusedRole) { return false }
+        // On Facebook, only reels react to the arrows (owner tested).
+        if let facebook = facebookURL(url), !facebook.path.hasPrefix("/reel") { return false }
+        guard let url, let page = URL(string: url),
+              let scheme = page.scheme?.lowercased(), ["http", "https"].contains(scheme),
+              let host = page.host?.lowercased(), !musicHosts.contains(host),
+              let soundSources, !soundSources.isEmpty else {
+            return false
+        }
+        return soundSources.allSatisfy { isFrom(browser, $0) }
+    }
+
+    /// How often to press an arrow on a Facebook reel, where each press jumps
+    /// 10 s (owner measured), so 15 s becomes 10. Nil on any other page.
+    public static func reelPresses(url: String?, seconds: Int) -> Int? {
+        guard let page = facebookURL(url), page.path.hasPrefix("/reel") else { return nil }
+        return max(1, seconds / 10)
+    }
+
+    /// Players where a swipe means the next song, which the system command does.
+    static let musicHosts: Set<String> = ["music.youtube.com", "open.spotify.com", "music.apple.com"]
 
     /// The address, when it is on Facebook. The title is not enough: any page
     /// can mention Facebook.

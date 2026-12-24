@@ -107,4 +107,62 @@ final class YouTubeSeekTests: XCTestCase {
         XCTAssertEqual(YouTubeTarget.seekPresses(seconds: 30).tens, 3)
         XCTAssertEqual(YouTubeTarget.seekPresses(seconds: 30).fives, 0)
     }
+
+    // MARK: Arrow keys on other sites
+
+    private let firefox = "org.mozilla.firefox"
+
+    private func arrows(_ url: String?, role: String? = "AXWebArea", sound: [String]? = ["org.mozilla.firefox"]) -> Bool {
+        YouTubeTarget.acceptsArrows(url: url, focusedRole: role, browser: firefox, soundSources: sound)
+    }
+
+    func testArrowsGoToAnySiteWhenOnlyTheBrowserPlays() {
+        XCTAssertTrue(arrows("https://vimeo.com/1234"))
+        XCTAssertTrue(arrows("https://www.netflix.com/watch/1"))
+        XCTAssertTrue(arrows("http://example.org/video"))
+        XCTAssertTrue(arrows("https://vimeo.com/1234", role: nil))
+    }
+
+    func testArrowsNeedAWebPageInFocus() {
+        XCTAssertFalse(arrows(nil), "focus is in the toolbar")
+        XCTAssertFalse(arrows("about:preferences"))
+        XCTAssertFalse(arrows("file:///tmp/a.html"))
+    }
+
+    func testArrowsNeverMoveATextCursor() {
+        for role in ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"] {
+            XCTAssertFalse(arrows("https://vimeo.com/1234", role: role))
+        }
+    }
+
+    func testArrowsStayAwayWhenAnotherAppOrNothingPlays() {
+        XCTAssertFalse(arrows("https://vimeo.com/1234", sound: ["com.spotify.client"]))
+        XCTAssertFalse(arrows("https://vimeo.com/1234", sound: [firefox, "com.spotify.client"]))
+        XCTAssertFalse(arrows("https://vimeo.com/1234", sound: []))
+        XCTAssertFalse(arrows("https://vimeo.com/1234", sound: nil), "macOS cannot tell who plays")
+    }
+
+    func testMusicSitesKeepNextAndPrevious() {
+        XCTAssertFalse(arrows("https://open.spotify.com/album/1"))
+        XCTAssertFalse(arrows("https://music.youtube.com/watch?v=1"))
+        XCTAssertFalse(arrows("https://music.apple.com/us/album/1"))
+        XCTAssertTrue(arrows("https://notmusic.apple.com.example.org/"))
+    }
+
+    func testReelsFollowTheSkipAmountInStepsOfTen() {
+        let reel = "https://www.facebook.com/reel/1"
+        XCTAssertEqual(YouTubeTarget.reelPresses(url: reel, seconds: 10), 1)
+        XCTAssertEqual(YouTubeTarget.reelPresses(url: reel, seconds: 15), 1, "15 is not possible, so 10")
+        XCTAssertEqual(YouTubeTarget.reelPresses(url: reel, seconds: 30), 3)
+        XCTAssertNil(YouTubeTarget.reelPresses(url: "https://vimeo.com/1234", seconds: 10))
+        XCTAssertNil(YouTubeTarget.reelPresses(url: "https://example.org/reel/1", seconds: 10))
+        XCTAssertNil(YouTubeTarget.reelPresses(url: nil, seconds: 10))
+    }
+
+    func testOnFacebookOnlyReelsGetArrows() {
+        XCTAssertTrue(arrows("https://www.facebook.com/reel/1"))
+        XCTAssertFalse(arrows("https://www.facebook.com/reel/1", role: "AXTextArea"), "typing a comment")
+        XCTAssertFalse(arrows("https://www.facebook.com/watch/?v=1"))
+        XCTAssertFalse(arrows("https://www.facebook.com/"))
+    }
 }

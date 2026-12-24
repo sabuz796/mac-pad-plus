@@ -21,7 +21,7 @@ MacPad+ is a small, free app. It lives in the menu bar, the strip at the top of 
 | Slide up or down along the **left edge** | Screen brightness goes up or down |
 | Slide up or down along the **right edge** | Volume goes up or down |
 | Slide right along the **top edge** | The keyboard light gets brighter. Slide left to dim it |
-| Swipe left or right along the **bottom edge** | Previous or next song. On YouTube, back or forward 10, 15 or 30 seconds (you pick). Works only while something plays. Facebook videos can't be skipped; the swipe says so |
+| Swipe left or right along the **bottom edge** | Previous or next song. On YouTube and Facebook reels, back or forward 10, 15 or 30 seconds (you pick; reels turn 15 into 10). On other sites, it presses the ← or → key, so it skips where the site uses those keys. Spotify, Apple Music and YouTube Music in the browser still change song. Works only while something plays. Of Facebook's videos, only reels can be skipped; on the others the swipe says so |
 | Double-tap the **bottom edge** | Play or pause. On YouTube and Facebook videos, the video in the tab in front, unless another app is playing |
 | Double-tap a **corner** | An action you pick, like Mute or Lock screen |
 

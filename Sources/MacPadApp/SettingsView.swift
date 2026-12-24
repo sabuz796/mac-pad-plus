@@ -351,7 +351,7 @@ struct SettingsView: View {
         gestureRow(
             "playpause.fill",
             "Media",
-            detail: "While something plays, swipe for the next or previous track, or to skip on YouTube. Double-tap to play or pause.",
+            detail: "While something plays, swipe for the next or previous track, or to skip in a web video. Double-tap to play or pause.",
             isOn: $store.settings.mediaStripEnabled
         )
     }
@@ -367,7 +367,7 @@ struct SettingsView: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Video skip")
-                Text("How far a swipe jumps in a YouTube video.")
+                Text("How far a swipe jumps on YouTube and Facebook reels, where 15 s becomes 10 s. Other sites choose their own.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

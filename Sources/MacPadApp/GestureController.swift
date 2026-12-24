@@ -376,11 +376,16 @@ final class GestureController {
         }
     }
 
-    /// YouTube in the front browser seeks the chosen seconds; anything else changes track.
+    /// YouTube and Facebook reels in the front browser seek the chosen seconds,
+    /// another site gets an arrow key, and anything else changes track.
     private func swipeMedia(forward: Bool, settings: AppSettings) {
         let seconds = settings.skipSeconds
         let skipped = browserSkip.skip(forward: forward, seconds: seconds)
-        if !skipped, browserSkip.cannotSkip(soundSources: nowPlaying.soundSources()) {
+        let sources = skipped ? nil : nowPlaying.soundSources()
+        let arrow = skipped
+            ? (pressed: false, jump: seconds)
+            : browserSkip.pressArrow(forward: forward, seconds: seconds, soundSources: sources)
+        if !skipped, !arrow.pressed, browserSkip.cannotSkip(soundSources: sources) {
             // Shown with the HUD off too, like "No media playing".
             showNotSetUp("Can't skip here", settings)
             return
@@ -388,17 +393,20 @@ final class GestureController {
         if settings.hudEnabled {
             let symbol: String
             let text: String
-            if skipped {
+            if let jump = arrow.jump {
                 // SF Symbols has 10, 15 and 30 s variants.
-                symbol = forward ? "goforward.\(seconds)" : "gobackward.\(seconds)"
-                text = forward ? "+\(seconds) s" : "−\(seconds) s"
+                symbol = forward ? "goforward.\(jump)" : "gobackward.\(jump)"
+                text = forward ? "+\(jump) s" : "−\(jump) s"
+            } else if arrow.pressed {
+                symbol = forward ? "goforward" : "gobackward"
+                text = forward ? "Forward" : "Back"
             } else {
                 symbol = forward ? "forward.end.fill" : "backward.end.fill"
                 text = forward ? "Next" : "Previous"
             }
             hud.showMessage(symbol: symbol, text: text, duration: settings.hudDuration)
         }
-        guard !skipped else { return }
+        guard !skipped, !arrow.pressed else { return }
         if forward {
             media.next()
         } else {

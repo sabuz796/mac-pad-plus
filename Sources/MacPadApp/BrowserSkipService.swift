@@ -53,6 +53,27 @@ final class BrowserSkipService {
         return true
     }
 
+    /// Presses an arrow key in the page in front, on any site but YouTube,
+    /// which `skip` handles. `jump` is the seconds skipped on a Facebook reel,
+    /// and nil elsewhere: there one press jumps as far as the site decides.
+    func pressArrow(forward: Bool, seconds: Int, soundSources: [String]?) -> (pressed: Bool, jump: Int?) {
+        guard let front = frontBrowser() else { return (false, nil) }
+        let url = focusedURL(front.app)
+        guard YouTubeTarget.acceptsArrows(
+            url: url,
+            focusedRole: focusedRole(front.app),
+            browser: front.bundleID,
+            soundSources: soundSources
+        ) else {
+            return (false, nil)
+        }
+        let reelPresses = YouTubeTarget.reelPresses(url: url, seconds: seconds)
+        for _ in 0..<(reelPresses ?? 1) {
+            post(key: forward ? rightArrow : leftArrow, to: front.pid)
+        }
+        return (true, reelPresses.map { $0 * 10 })
+    }
+
     /// Toggles the video in the browser tab in front, when it is YouTube or
     /// a Facebook video and no other app makes sound. Nil: the caller sends
     /// the system command. `.noTarget`: nothing was sent and nothing should be.
