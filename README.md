@@ -139,9 +139,9 @@ MacPad+ can only change the built-in screen for now.
 
 ## Update it
 
-When a new version is published on GitHub, MacPad+ updates itself. Updates come without the Gatekeeper block.
+MacPad+ looks for a new version once a day and downloads it. A small window then asks you to relaunch. Click **Relaunch Now**, or click **Later** to be asked again the next day. If you quit MacPad+ first, the update installs then. Updates come without the Gatekeeper block. You can change all this in Settings > General.
 
-**After every update, turn Accessibility on again.** The app is not signed by Apple, so macOS sees each new version as a new app and stops trusting it. The panel then shows a setup card. To fix it:
+**Coming from 0.1.1 or older? Turn Accessibility on again, one last time.** Newer versions are signed in a way that lets macOS recognize the next update as the same app. The panel shows a setup card if access is missing. To fix it:
 
 1. Open System Settings > Privacy & Security > **Accessibility**.
 2. Select MacPad+ and remove it with the minus (−) button. Turning the switch off and on is not enough, because the old entry belongs to the old version.
@@ -189,7 +189,7 @@ macOS does not let normal apps see where your fingers are on the trackpad. MacPa
 
 ## Known limits
 
-- The app is not signed by Apple (notarized). macOS blocks the first open (see [Download it](#download-it)), and you must turn Accessibility on again after each update (see [Update it](#update-it)).
+- The app is not signed by Apple (notarized). macOS blocks the first open (see [Download it](#download-it)).
 - It can only change the brightness of the built-in screen, not of an external monitor.
 - It reads one trackpad: the one with the larger surface. A Magic Trackpad is not tested.
 - It cannot see typing in password fields, or in Terminal with Secure Keyboard Entry on. In those places, a resting palm can still change a level.

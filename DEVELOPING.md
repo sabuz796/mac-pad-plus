@@ -34,7 +34,7 @@ A local signing certificate fixes this. macOS then knows the app by its bundle I
 2. Set Name to `MacPad Dev`, Identity Type to Self-Signed Root, and Certificate Type to Code Signing. Leave "Let me override defaults" off, so the certificate holds no name or email.
 3. On the first build, macOS asks whether `codesign` may use the key. Choose Always Allow.
 
-The script signs ad hoc unless you name a certificate, because releases are ad hoc (see "Release an update"). For your own builds, pass the certificate:
+The script signs ad hoc unless you name a certificate, so anyone can build without a certificate. For your own builds, pass the certificate:
 
 ```sh
 CODESIGN_IDENTITY="MacPad Dev" ./Scripts/build.sh --install
@@ -44,7 +44,7 @@ After the first build signed with the certificate, remove the old MacPadPlus ent
 
 The private key stays in your login keychain. Nothing goes to Apple, and the repository holds only the name `MacPad Dev`. Never export the key or commit a `.p12` file: an app signed with it would inherit MacPad+'s Accessibility grant on your Mac.
 
-The certificate does not help on other Macs; Gatekeeper treats the app as unsigned there. A public release needs a Developer ID and notarization. Set `CODESIGN_IDENTITY` to sign with one:
+The certificate does not satisfy Gatekeeper, which treats the app as unsigned on other Macs. Only a Developer ID and notarization do. Set `CODESIGN_IDENTITY` to sign with one:
 
 ```sh
 CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./Scripts/build.sh
@@ -94,12 +94,16 @@ One time only:
 
    Put the printed public key in `Resources/Info.plist` as `SUPublicEDKey`. Back up the private key with `generate_keys -x <file>` and keep that file in a password manager, never in the repo. If you lose the key, users must download the next version by hand.
 
-Releases are ad hoc signed, because there is no Apple Developer ID. Two things follow for users, and the README explains both: macOS blocks the first open (Gatekeeper), and an ad-hoc app gets a new identity with every version, so users must turn Accessibility on again after each update. The setup card in the panel shows when it is off.
+2. Make the release certificate, `MacPad+ Release`: self-signed, for code signing, valid for 10 years or more, with no name or email in it. macOS knows the app by its bundle ID and this certificate, so users keep their Accessibility grant when they update. Back it up from Keychain Access (File > Export Items) into a password manager, never into the repo.
+
+   Two things can go wrong with it. If you lose it or it expires, every user must grant Accessibility again. If someone else gets its private key, an app they sign can use the grant that users gave MacPad+, and a self-signed certificate cannot be revoked. So choose Allow, not Always Allow, when macOS asks whether `codesign` may use the key.
+
+There is no Apple Developer ID, so macOS still blocks the first open (Gatekeeper); the README explains how to get past it. Releases up to 0.1.1 were ad hoc signed, so users who update from those must grant Accessibility once more.
 
 Each release:
 
 1. Raise `CFBundleShortVersionString` in `Resources/Info.plist`. The build number (`CFBundleVersion`), which Sparkle compares, is set by `build.sh` from the commit count, so it rises by itself.
-2. Run `./Scripts/release.sh`. It builds, zips, signs the zip and writes a signed `appcast.xml` into `release/v<version>/`. The app only accepts a signed feed (`SURequireSignedFeed`). It stops if the app lacks the hardened runtime or holds your home folder path. Run it without `CODESIGN_IDENTITY`, so the release is ad hoc.
+2. Run `./Scripts/release.sh`. It builds, zips, signs the zip and writes a signed `appcast.xml` into `release/v<version>/`. The app only accepts a signed feed (`SURequireSignedFeed`). It stops if the app lacks the hardened runtime or holds your home folder path. It always signs with `MacPad+ Release`, and macOS asks for the key once per signed part.
 3. Create a GitHub release tagged `v<version>` and upload the three files: `MacPadPlus.dmg` (the README's Download badge links to it by this fixed name), the zip and `appcast.xml`. The app reads the feed from the latest release, so mark it as the latest and not as a pre-release.
 
 ## Architecture

@@ -151,7 +151,7 @@ struct SettingsView: View {
 
             toggleRow(
                 "Install updates automatically",
-                detail: "Downloads a new version in the background and installs it when MacPad+ quits. After each update, remove MacPad+ from Accessibility with − and add it again.",
+                detail: "Downloads a new version in the background, then asks you to relaunch. If you pick Later, it installs when MacPad+ quits.",
                 isOn: $updater.installsAutomatically
             )
             .disabled(!updater.checksAutomatically)

@@ -9,7 +9,10 @@ TOOLS="$ROOT/.build/artifacts/sparkle/Sparkle/bin"
 VERSION="$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$ROOT/Resources/Info.plist")"
 OUT="$ROOT/release/v$VERSION"
 
-"$ROOT/Scripts/build.sh"
+# Always the same certificate: macOS knows the app by it, so users keep their
+# Accessibility grant across updates. A new one costs every user that grant.
+# macOS asks for the key once per signed part; choose Allow, not Always Allow.
+CODESIGN_IDENTITY="MacPad+ Release" "$ROOT/Scripts/build.sh"
 
 # Without the hardened runtime, other apps can load code into MacPad+ and use
 # its Accessibility grant. Sparkle's helpers need it too.

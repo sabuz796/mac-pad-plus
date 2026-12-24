@@ -54,7 +54,7 @@ fi
 
 # Ad hoc by default: there is no Apple Developer ID. macOS knows an ad-hoc app
 # only by its code hash, which changes on every build, so Accessibility must be
-# granted again after each build or update. CODESIGN_IDENTITY picks a
+# granted again after each build. CODESIGN_IDENTITY picks a
 # certificate instead; "MacPad Dev" keeps the grant across local builds.
 IDENTITY="${CODESIGN_IDENTITY:-}"
 

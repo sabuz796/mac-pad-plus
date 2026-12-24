@@ -8,11 +8,8 @@ import Sparkle
 final class Updater: ObservableObject {
     static let shared = Updater()
 
-    private let controller = SPUStandardUpdaterController(
-        startingUpdater: false,
-        updaterDelegate: nil,
-        userDriverDelegate: nil
-    )
+    private let prompt = UpdatePrompt()
+    private let controller: SPUStandardUpdaterController
     private var updater: SPUUpdater { controller.updater }
 
     /// Only the bundle that build.sh makes has the feed and the public key.
@@ -30,10 +27,16 @@ final class Updater: ObservableObject {
     }
 
     private init() {
+        controller = SPUStandardUpdaterController(
+            startingUpdater: false,
+            updaterDelegate: prompt,
+            userDriverDelegate: prompt
+        )
         let updater = controller.updater
         checksAutomatically = updater.automaticallyChecksForUpdates
         interval = UpdateInterval(seconds: updater.updateCheckInterval)
         installsAutomatically = updater.automaticallyDownloadsUpdates
+        prompt.showSparkleWindow = { [controller] in controller.checkForUpdates(nil) }
     }
 
     /// Sparkle's own update window can change these too, so Settings reads
@@ -61,6 +64,9 @@ final class Updater: ObservableObject {
     }
 
     func checkNow() {
-        controller.checkForUpdates(nil)
+        // With an update waiting, Sparkle ignores a new check.
+        if !prompt.show() {
+            controller.checkForUpdates(nil)
+        }
     }
 }

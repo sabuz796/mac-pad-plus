@@ -306,7 +306,7 @@ struct OnboardingView: View {
 
 /// The system bordered-prominent button drew its label outside its capsule in
 /// the live onboarding window. This draws both in one SwiftUI view.
-private struct OnboardingPrimaryButton: View {
+struct OnboardingPrimaryButton: View {
     let title: String
     var isDefault = false
     let action: () -> Void
