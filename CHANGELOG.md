@@ -4,6 +4,10 @@ All notable changes to MacPad+ are listed here.
 
 ## [Unreleased]
 
+### Changed
+- The keyboard light now follows a slide along its edge: right to brighten, left to dim, from the current level. This replaces pulling down from the top edge (or up from the bottom one with Swap top and bottom on). An up or down move there no longer changes the light.
+- Precise sliding, and holding Shift and Option for fine steps, now work for the keyboard light too.
+
 ## [0.1.1] - 2026-12-12
 
 ### Added

@@ -201,7 +201,7 @@ struct OnboardingView: View {
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
 
             Text(model.keyboardAvailable
-                ? "Slide one finger up or down each side edge. Pull down from the top middle for the keyboard light. Swipe the bottom middle to skip, or double-tap it to play or pause."
+                ? "Slide one finger up or down each side edge. Slide right or left along the top for the keyboard light. Swipe the bottom middle to skip, or double-tap it to play or pause."
                 : "Slide one finger up or down each side edge. Swipe the bottom middle to skip, or double-tap it to play or pause.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

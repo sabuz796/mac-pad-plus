@@ -551,16 +551,6 @@ final class GestureEngineTests: XCTestCase {
         return open
     }
 
-    func testSlideYFollowsTheFinger() {
-        let engine = GestureEngine()
-        XCTAssertNil(engine.slideY)
-        let touch = TouchSample(id: 1, phase: .began, x: 0.02, y: 0.3, minorAxis: 7, majorAxis: 7.5, timestamp: 1)
-        _ = engine.process(frame: TouchFrame(samples: [touch], timestamp: 1), fine: false, edges: EdgeZone())
-        XCTAssertEqual(engine.slideY, 0.3)
-        let moved = TouchSample(id: 1, phase: .moved, x: 0.02, y: 0.42, minorAxis: 7, majorAxis: 7.5, timestamp: 1.1)
-        _ = engine.process(frame: TouchFrame(samples: [moved], timestamp: 1.1), fine: false, edges: EdgeZone())
-        XCTAssertEqual(engine.slideY ?? 0, 0.42, accuracy: 0.0001)
-    }
     // MARK: Swap top and bottom (owner, 2026-12-12)
 
     private let swapped = EdgeZone(mediaEdge: .top)
@@ -577,10 +567,30 @@ final class GestureEngineTests: XCTestCase {
         XCTAssertEqual(out.last, [.mediaDoubleTap])
     }
 
-    func testSwappedBottomEdgeSlidesUpAndDown() {
-        let out = run(GestureEngine(), [(.began, 0.5, 0.02, 1), (.moved, 0.5, 0.10, 1.10), (.moved, 0.5, 0.20, 1.20)], edges: swapped)
-        XCTAssertEqual(out[0], [.began(.bottom)])
-        assertMoved(out[2], edge: .bottom, delta: 0.13, fine: false)
+    // MARK: The keyboard light slides along its edge (owner, 2026-12-24)
+
+    func testKeyboardEdgeSlidesRightToBrightenAndLeftToDim() {
+        // From the middle of the edge, on the top and, swapped, on the bottom.
+        for (edges, edge, y) in [(zone, Edge.top, Float(0.97)), (swapped, .bottom, 0.02)] {
+            let right = run(GestureEngine(), [(.began, 0.5, y, 1), (.moved, 0.6, y, 1.10), (.moved, 0.7, y, 1.20)], edges: edges)
+            XCTAssertEqual(right[0], [.began(edge)])
+            assertMoved(right[2], edge: edge, delta: 0.15, fine: false)
+            let left = run(GestureEngine(), [(.began, 0.5, y, 1), (.moved, 0.4, y, 1.10), (.moved, 0.3, y, 1.20)], edges: edges)
+            assertMoved(left[2], edge: edge, delta: -0.15, fine: false)
+        }
+    }
+
+    func testKeyboardSlideIgnoresUpAndDownDrift() {
+        let out = run(GestureEngine(), [(.began, 0.5, 0.97, 1), (.moved, 0.6, 0.95, 1.10), (.moved, 0.7, 0.80, 1.20)])
+        assertMoved(out[2], edge: .top, delta: 0.15, fine: false)
+    }
+
+    func testPullOnTheKeyboardEdgeChangesNothing() {
+        for (edges, y, pulled) in [(zone, Float(0.97), Float(0.80)), (swapped, 0.02, 0.20)] {
+            let out = run(GestureEngine(), [(.began, 0.5, y, 1), (.moved, 0.5, pulled, 1.10), (.moved, 0.7, pulled, 1.20)], edges: edges)
+            XCTAssertEqual(out[1], [.cancelled])
+            XCTAssertEqual(out[2], [])
+        }
     }
 
     func testUnswappedBottomEdgeStillSwipesMedia() {
@@ -601,7 +611,7 @@ final class GestureEngineTests: XCTestCase {
 
     func testTouchOutsideTheTopActiveAreaStartsNothing() {
         let narrow = EdgeZone(topActiveWidth: 0.5)
-        let out = run(GestureEngine(), [(.began, 0.2, 0.97, 1), (.moved, 0.2, 0.80, 1.10), (.ended, 0.2, 0.80, 1.20)], edges: narrow)
+        let out = run(GestureEngine(), [(.began, 0.2, 0.97, 1), (.moved, 0.4, 0.97, 1.10), (.ended, 0.4, 0.97, 1.20)], edges: narrow)
         XCTAssertEqual(out.flatMap { $0 }, [])
     }
 }

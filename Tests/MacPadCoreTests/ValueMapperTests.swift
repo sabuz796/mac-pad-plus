@@ -24,30 +24,6 @@ final class ValueMapperTests: XCTestCase {
         XCTAssertEqual(mapper.quantized(0.55, steps: 16), 0.5625, accuracy: 0.001)
     }
 
-    // The keyboard light moves from where it is: the first pull keeps 50%.
-    func testKeyboardPullStartsFromTheCurrentLevel() {
-        let mapper = ValueMapper()
-        XCTAssertEqual(mapper.keyboardLevel(start: 0.5, rise: 0, room: 0.05), 0.5)
-        XCTAssertEqual(mapper.keyboardLevel(start: 0.5, rise: -0.01, room: 0.05), 0.514, accuracy: 0.001)
-    }
-
-    // Down is brighter at the side edges' rate, so the same move does the same everywhere.
-    func testKeyboardPullDownMatchesTheSideRate() {
-        let mapper = ValueMapper()
-        let side = mapper.value(start: 0.5, delta: 0.1, fine: false) - 0.5
-        XCTAssertEqual(mapper.keyboardLevel(start: 0.5, rise: -0.1, room: 0.05) - 0.5, side, accuracy: 0.001)
-        XCTAssertEqual(mapper.keyboardLevel(start: 0.9, rise: -0.5, room: 0.05), 1)
-    }
-
-    // Up is dimmer. The top edge leaves little room above the finger, so the
-    // rim of the pad is always 0%.
-    func testKeyboardPushUpReachesOffAtTheRim() {
-        let mapper = ValueMapper()
-        XCTAssertEqual(mapper.keyboardLevel(start: 0.5, rise: 0.05, room: 0.05), 0, accuracy: 0.001)
-        XCTAssertEqual(mapper.keyboardLevel(start: 0.5, rise: 0.025, room: 0.05), 0.25, accuracy: 0.001)
-        XCTAssertEqual(mapper.keyboardLevel(start: 0.5, rise: 0.2, room: 0.05), 0)
-    }
-
     // Where the finger lands on a side edge no longer sets the level: a slide
     // low on the edge and one high on it both start at 50% and move alike.
     func testSideSlideMovesFromCurrentLevelWhereverItLands() {

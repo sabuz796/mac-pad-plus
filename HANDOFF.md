@@ -1,13 +1,14 @@
 # HANDOFF
 
 ## Date
-2026-12-12
+2026-12-24
 
 ## Branch
 `100x/live-trackpad`, merged into main on 2026-12-12 by fast-forward (PR #1, same commits, no merge commit). main and this branch match. v0.1.1 released 2026-12-12 from c269464 (ad hoc, build 79, GitHub release marked latest with the dmg, zip and signed appcast.xml). v0.1.0 (build 35) came before it.
 
 ## State
-- MacPad+ 0.1.1 is a working prototype. It builds and passes 113 unit tests.
+- MacPad+ 0.1.1 is a working prototype. It builds and passes 111 unit tests.
+- 2026-12-24, unreleased, not pushed: the keyboard light slides along its edge (right brightens, left dims). Not hand tested.
 - 2026-12-12, local commits, not pushed: the 11 findings of a whole-repo audit are fixed (AX timeout for the whole process, engine reset while the required key is up, one CoreAudio channel rule `AudioChannels`, settings clamps, Sleep and Screen saver failure messages, `ContactTracker` in MacPadCore, lean cleanups). An Opus judge reviewed them; its findings are answered in `.100x/review/`. Not hand tested yet.
 - Unreleased (2026-12-11, on this branch, pushed, not released): smooth slides (256 steps, part-filled HUD segments), keyboard light by the CoreBrightness setter with keys as fallback, active area as any height dragged on the map (`AppSettings.activeHeight`, old `activeArea` read once), YouTube skip 10/15/30 s, media swipe only while something plays, Require a key with a chosen key. Second fix the same day: the keyboard pull has no pick-up and skips the Accessibility gate when the setter works. Third fix: level writes on their own queue (newest per level), engine sends every locked frame, map rails and zones to scale with an Edge width handle. Fourth pass: Settings map is the minimal Outline design with zones, dot handles and values shown on hover only (owner's pick; the ruler map was removed), levels polled 8 times a second only while a map is on screen (`AppDelegate.watchLevels`, reads measured about 1.2 ms). Fifth pass: every slide (sides and keyboard) moves from the current level; side slides start at touch-down in `EdgeZone.sideBand` (corner 0.08 plus a 0.04 gap at each end), and at the edge ends after a clear 0.05 move up or down (`EdgeZone.sideEnd`). The map draws its outlines only while the pointer is on it. The owner hand tested all of this on 2026-12-11: all works.
 - This branch builds UI direction B, "Live Trackpad": the panel shows a live map of the trackpad (`LiveTrackpadView`), one setup card replaces two warnings, the Trackpad page opens on the map, and onboarding uses the same live map (welcome and corners pages, where a corner click picks its action through the shared `CornerEditor`), the HUD can show beside the slid edge (`HUDPosition`, Bottom by default), and Settings has three panes: General, Trackpad (clickable map: a clicked edge is outlined and its settings show below the map, the left edge on open; corners open a popover with the action list), Feedback.
@@ -16,7 +17,7 @@
 
 ## Done
 - SwiftPM package: `MacPadCore` (pure logic, tested) and `MacPadApp` (AppKit shell, SwiftUI content, no test target).
-- Edges: left and right slide brightness and volume; top slides the keyboard backlight as an absolute level with pick-up; bottom strip swipes next/previous and double-taps play/pause. YouTube in the front browser seeks 10 s instead.
+- Edges: left and right slide brightness and volume; top slides the keyboard backlight right and left from the current level; bottom strip swipes next/previous and double-taps play/pause. YouTube in the front browser seeks 10 s instead.
 - Corners: double-tap runs one of 12 actions (media actions removed 2026-12-11; Show Desktop and Open app added), stored as `[String: CornerAction]` in `settings.json`.
 - Gesture engine: a slide starts only when a finger lands in an edge. Axis lock, warm-up gate, palm gate, 0.8 s typing cooldown, 80 ms double-tap guard.
 - Cursor freeze, HUD, haptics (public API in front, private actuator in background), onboarding, toolbar settings window, menu bar panel.
@@ -24,7 +25,8 @@
 - The 13 corner actions of 2026-12-04 fired from real double-taps. Show Desktop and Open app are not yet tested by hand.
 
 ## Next
-0. Hand test the audit fixes (about 5 minutes): Require a key on, rest a finger on an edge with the key up, lift, then hold the key and double-tap a corner (must fire first time); volume slide and mute corner on the built-in speakers and one USB or Bluetooth output; mic mute corner (no "Could not toggle mic" on a mono USB mic); YouTube skip swipe in a busy browser (pointer comes back at once).
+0. Hand test the keyboard slide: from the middle of the top edge slide right and left, then the same with Swap top and bottom on; check that moving the pointer sideways along the top rim does not change the light by accident.
+- Hand test the audit fixes (about 5 minutes): Require a key on, rest a finger on an edge with the key up, lift, then hold the key and double-tap a corner (must fire first time); volume slide and mute corner on the built-in speakers and one USB or Bluetooth output; mic mute corner (no "Could not toggle mic" on a mono USB mic); YouTube skip swipe in a busy browser (pointer comes back at once).
 - Not yet tested: a real Sparkle update. 0.1.1 is out: check that a 0.1.0 install finds and installs it (public key in Info.plist, `SUPublicEDKey`). Expect Accessibility to drop (new ad-hoc identity); the setup card and the auto-install row tell users to remove and re-add MacPad+.
 1. Open a PR into main or release (ask first for each). The owner hand tested the live-map redesign, edge-end slides and the full hand-test list (slides, HUD, panel, Settings map, onboarding) on build 0387569, 2026-12-11: all works.
 2. Add screenshots or a short recording to the README. README.md is now the beginner guide; build, signing, release, test and architecture docs live in DEVELOPING.md.
@@ -59,7 +61,7 @@
 - A bottom swipe on Facebook shows "Can't skip here" when sound comes only from the front browser (`YouTubeTarget.cannotSkip`, CoreAudio process list, macOS 14.2+). Owner, 2026-12-11: no Facebook seeking (it needs a browser developer setting); just no false "Next". Firefox measured; Chrome and Safari sound processes inferred.
 - Side slides can start at the edge ends (corner and gap, side column only, up to the active height) after a 0.05 move up or down (`EdgeZone.sideEnd`, `GestureEngine.sideEndStartDistance`). Owner, 2026-12-11: Full must mean the whole edge. A tap there stays a corner tap; a finger that rested before typing never converts.
 - Keyboard light writes with `setBrightness:forKeyboard:` (measured 2026-12-11 through the app service: 0.1, 0.35, 0.6, 0.9 set and read back without Accessibility), keys only when it fails or the light is suppressed.
-- Keyboard pull moves from the current level (owner, 2026-12-11): down brightens at the side rate (1.4); up dims, measured from where the slide locked, faster when needed so the pad rim is off. The top edge leaves little room above the finger, so that is the only way to dim.
+- Keyboard light slides along its edge (owner, 2026-12-24): right brightens, left dims, from the current level, with the side edges' rate, warm-up and fine steps (`GestureEngine` picks the axis by edge). It replaced the pull, whose room above the finger was too small to dim without a special rate.
 - Volume writes are slow (measured 2026-12-11: about 15 ms each, worst 43 ms; brightness under 0.3 ms). With 256 steps they blocked the gesture queue and made slides lag or stick, so writes moved to `writeQueue`.
 - Side slides move from the current level at one rate (1.4, Precise 0.35), owner's ask 2026-12-11 after trying finger-spot slides: landing high or low jumped the level. No room boost, so the speed is the same top and bottom; a slide that runs out of pad is lifted and repeated.
 - "Is something playing" = output device running somewhere (CoreAudio) or MediaRemote isPlaying within 0.3 s. Double-tap play/pause is never blocked, or a paused track could not resume.

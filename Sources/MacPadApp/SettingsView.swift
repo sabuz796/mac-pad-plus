@@ -339,9 +339,7 @@ struct SettingsView: View {
             "keyboard",
             "Keyboard light",
             detail: model.keyboardAvailable
-                ? (store.settings.keyboardEdge == .top
-                    ? "Pull down from the top to brighten the light, push back up to dim it."
-                    : "Push up from the bottom to brighten the light, pull back down to dim it.")
+                ? "Slide right to brighten the light, left to dim it."
                 : "This Mac has no keyboard light.",
             // No switch that reads On for a light that is not there.
             isOn: model.keyboardAvailable ? $store.settings.keyboardEdgeEnabled : nil,

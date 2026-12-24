@@ -30,12 +30,7 @@ public final class GestureEngine {
         case tracking(Tracked)
     }
 
-    private var state: State = .idle {
-        didSet { if case .idle = state { slideY = nil } }
-    }
-
-    /// Where the finger of the current slide is now, or nil with no slide.
-    public private(set) var slideY: Float?
+    private var state: State = .idle
 
     /// True while a finger that landed in an edge is followed. A media tap
     /// can end with no event, so the app watches this to release the pointer.
@@ -143,7 +138,6 @@ public final class GestureEngine {
                 if abs(dy) >= sideEndStartDistance, abs(dy) >= abs(dx) * 1.2 {
                     sideEndTouch = nil
                     if pendingCornerTap?.contactID == touch.id { pendingCornerTap = nil }
-                    slideY = Float(point.y)
                     // Locked at once and measured from the landing spot, so
                     // the level moves on from here with no second warm-up.
                     state = .tracking(Tracked(
@@ -207,7 +201,6 @@ public final class GestureEngine {
                 return []
             }
 
-            slideY = Float(point.y)
             state = .tracking(Tracked(
                 id: touch.id,
                 edge: edge,
@@ -224,7 +217,6 @@ public final class GestureEngine {
             }
 
             let point = CGPoint(x: CGFloat(sample.x), y: CGFloat(sample.y))
-            slideY = Float(point.y)
             let dx = Float(point.x - tracked.start.x)
             let dy = Float(point.y - tracked.start.y)
 
@@ -243,14 +235,20 @@ public final class GestureEngine {
                 return []
             }
 
+            // A slide runs along its edge: up and down a side, left and right
+            // on the top or the bottom.
+            let alongX = tracked.edge == .top || tracked.edge == .bottom
+            let along = alongX ? dx : dy
+            let across = alongX ? dy : dx
+
             if tracked.axisLocked == nil {
-                if abs(dx) >= axisLockThreshold, abs(dx) > abs(dy) * 1.2 {
+                if abs(across) >= axisLockThreshold, abs(across) > abs(along) * 1.2 {
                     state = .idle
                     return [.cancelled]
                 }
 
-                if abs(dy) >= warmupDistance,
-                   abs(dy) >= abs(dx) * 1.2,
+                if abs(along) >= warmupDistance,
+                   abs(along) >= abs(across) * 1.2,
                    frame.timestamp - tracked.startTime >= warmupDuration {
                     tracked.axisLocked = true
                 }
@@ -260,13 +258,13 @@ public final class GestureEngine {
 
             if tracked.axisLocked == true {
                 // The delta holds at 0 inside the dead zone around the start.
-                // Every locked frame is still sent: a keyboard slide reads
-                // the finger's spot and must follow it through that zone.
+                // Every locked frame is still sent, so a slide back to the
+                // start returns to the level it began at.
                 let d: Float
-                if dy > warmupDistance {
-                    d = dy - warmupDistance
-                } else if dy < -warmupDistance {
-                    d = dy + warmupDistance
+                if along > warmupDistance {
+                    d = along - warmupDistance
+                } else if along < -warmupDistance {
+                    d = along + warmupDistance
                 } else {
                     d = 0
                 }
