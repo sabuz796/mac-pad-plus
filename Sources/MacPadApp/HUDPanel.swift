@@ -230,6 +230,8 @@ final class HUDPanel: NSPanel {
     private let hudView = HUDView(frame: NSRect(x: 0, y: 0, width: 260, height: 86))
     private var hideWorkItem: DispatchWorkItem?
     private var token = 0
+    /// Goes up each time the HUD shows something; `token` also does when it hides.
+    private(set) var showCount = 0
     private var hudVisible = false
 
     init() {
@@ -284,6 +286,7 @@ final class HUDPanel: NSPanel {
     }
 
     private func present(duration: TimeInterval, placement: MacPadCore.Edge) {
+        showCount += 1
         position(placement)
 
         hideWorkItem?.cancel()

@@ -40,6 +40,21 @@ final class NowPlayingService {
         }
     }
 
+    /// Calls `done` once on the main queue: true as soon as something plays,
+    /// false when nothing does by the deadline.
+    // shortcut: a muted video or one that loads slowly counts as not playing, raise the deadline if users report it.
+    func waitForPlaying(until deadline: DispatchTime = .now() + 1.5, _ done: @escaping (Bool) -> Void) {
+        check { playing in
+            if playing || DispatchTime.now() >= deadline {
+                done(playing)
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                self.waitForPlaying(until: deadline, done)
+            }
+        }
+    }
+
     /// Bundle IDs of the processes sending sound now, or nil before macOS
     /// 14.2, which cannot list them.
     func soundSources() -> [String]? {

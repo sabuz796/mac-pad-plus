@@ -335,22 +335,43 @@ final class GestureController {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.model.lastGestureEdge = settings.mediaEdge
-                let sent = self.browserSkip.playPause(soundSources: self.nowPlaying.soundSources())
-                if sent == .noTarget {
+                switch self.browserSkip.playPause(soundSources: self.nowPlaying.soundSources()) {
+                case .noTarget:
                     // Shown with the HUD off too, like "No media playing".
                     self.showNotSetUp("Nothing to play here", settings)
-                    return
+                case .k, .space:
+                    self.showPlayPause(settings)
+                case nil:
+                    self.nowPlaying.check { playing in
+                        self.media.playPause()
+                        if playing {
+                            self.showPlayPause(settings)
+                        } else {
+                            self.reportPlay(settings)
+                        }
+                    }
                 }
-                if settings.hudEnabled {
-                    self.hud.showMessage(
-                        symbol: "playpause.fill",
-                        text: "Play/Pause",
-                        duration: settings.hudDuration
-                    )
-                }
-                if sent == nil {
-                    self.media.playPause()
-                }
+            }
+        }
+    }
+
+    private func showPlayPause(_ settings: AppSettings) {
+        guard settings.hudEnabled else { return }
+        hud.showMessage(symbol: "playpause.fill", text: "Play/Pause", duration: settings.hudDuration)
+    }
+
+    /// After a play command in silence: macOS does not say whether an app has
+    /// something paused, so the sound that starts, or does not, is the answer.
+    private func reportPlay(_ settings: AppSettings) {
+        let shown = hud.showCount
+        nowPlaying.waitForPlaying { [weak self] playing in
+            // A newer slide or message must not be covered by this late one.
+            guard let self, self.hud.showCount == shown else { return }
+            if !playing {
+                // Shown with the HUD off too, like "No media playing".
+                self.showNotSetUp("Nothing to play", settings)
+            } else if settings.hudEnabled {
+                self.hud.showMessage(symbol: "play.fill", text: "Playing", duration: settings.hudDuration)
             }
         }
     }

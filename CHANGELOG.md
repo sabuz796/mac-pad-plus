@@ -10,6 +10,7 @@ All notable changes to MacPad+ are listed here.
 ### Changed
 - Accessibility stays on after an update. Releases are now signed with one fixed certificate, so macOS recognizes each new version as the same app. Turn it on one last time after you update from 0.1.1 or older.
 - Corner actions have colored icons, on the trackpad map and in the list you pick them from. A corner set to Open app shows that app's own icon on the map.
+- A media double-tap says what happened. In silence, it says "Playing" when sound starts and "Nothing to play" when none does within 1.5 seconds. Before, it always said "Play/Pause".
 - MacPad+ looks for updates every day by default. Before, it was every 7 days. An interval you picked yourself stays.
 - The keyboard light now follows a slide along its edge: right to brighten, left to dim, from the current level. This replaces pulling down from the top edge (or up from the bottom one with Swap top and bottom on). An up or down move there no longer changes the light.
 - Precise sliding, and holding Shift and Option for fine steps, now work for the keyboard light too.
