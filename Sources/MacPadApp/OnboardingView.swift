@@ -126,11 +126,12 @@ struct OnboardingView: View {
                         legend("speaker.wave.2.fill", "Right edge: volume")
                     }
                 }
+                // From Swap top and bottom.
                 GridRow {
                     if model.keyboardAvailable {
-                        legend("keyboard", "Top edge: keyboard light")
+                        legend("keyboard", "\(store.settings.keyboardEdge.rawValue.capitalized) edge: keyboard light")
                     }
-                    legend("playpause.fill", "Bottom edge: media")
+                    legend("playpause.fill", "\(store.settings.mediaEdge.rawValue.capitalized) edge: media")
                 }
             }
 
@@ -201,8 +202,8 @@ struct OnboardingView: View {
                 .font(.system(size: 24, weight: .semibold, design: .rounded))
 
             Text(model.keyboardAvailable
-                ? "Slide one finger up or down each side edge. Slide right or left along the top for the keyboard light. Swipe the bottom middle to skip, or double-tap it to play or pause."
-                : "Slide one finger up or down each side edge. Swipe the bottom middle to skip, or double-tap it to play or pause.")
+                ? "Slide one finger up or down each side edge. Slide right or left along the \(store.settings.keyboardEdge.rawValue) for the keyboard light. Swipe the \(store.settings.mediaEdge.rawValue) middle to skip, or double-tap it to play or pause."
+                : "Slide one finger up or down each side edge. Swipe the \(store.settings.mediaEdge.rawValue) middle to skip, or double-tap it to play or pause.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
