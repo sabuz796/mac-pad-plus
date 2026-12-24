@@ -18,9 +18,9 @@ struct CornerEditor: View {
                 .font(.headline)
 
             VStack(spacing: 0) {
-                CornerActionRow(title: "None", symbol: "minus.circle", isSelected: action == nil) { choose(nil) }
+                CornerActionRow(title: "None", option: nil, isSelected: action == nil) { choose(nil) }
                 ForEach(CornerAction.allCases, id: \.self) { option in
-                    CornerActionRow(title: option.displayName, symbol: option.symbolName, isSelected: action == option) {
+                    CornerActionRow(title: option.displayName, option: option, isSelected: action == option) {
                         choose(option)
                     }
                 }
@@ -115,16 +115,14 @@ struct CornerEditor: View {
 /// One action in a corner popover: icon, name and a checkmark.
 private struct CornerActionRow: View {
     let title: String
-    let symbol: String
+    let option: CornerAction?
     let isSelected: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .frame(width: 18)
-                    .foregroundStyle(.secondary)
+                ActionBadge(action: option)
                 Text(title)
                     .fontWeight(isSelected ? .semibold : .regular)
                 Spacer(minLength: 0)
@@ -135,7 +133,7 @@ private struct CornerActionRow: View {
                 }
             }
             .padding(.horizontal, 8)
-            .padding(.vertical, 5)
+            .padding(.vertical, 3)
             .contentShape(Rectangle())
             .hoverHighlight()
         }

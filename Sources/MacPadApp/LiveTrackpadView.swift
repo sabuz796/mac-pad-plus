@@ -349,19 +349,19 @@ struct LiveTrackpadView: View {
         let inset = CGFloat(EdgeZone().cornerSize) / 2
         let x = corner == .topLeft || corner == .bottomLeft ? max(size.width * inset, 15) : size.width - max(size.width * inset, 15)
         let y = corner == .topLeft || corner == .topRight ? max(size.height * inset, 13) : size.height - max(size.height * inset, 13)
-        let symbol = action?.symbolName ?? (isEditing ? "plus" : nil)
 
         return pick(.corner(corner), label: "\(corner.displayName) corner, \(action?.displayName ?? "no action")") {
             ZStack {
-                Circle().fill(action == nil ? Color.clear : Color.primary.opacity(0.10))
-                Circle().strokeBorder(Color.primary.opacity(action == nil ? 0.18 : 0), lineWidth: 1)
-                if let symbol {
-                    Image(systemName: symbol)
+                if let action {
+                    ActionBadge(action: action, isRound: true, appPath: settings.appPath)
+                } else {
+                    Circle().strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
+                    Image(systemName: "plus")
                         .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 20, height: 20)
+            .frame(width: 22, height: 22)
             .overlay(ring(on: isSelected(.corner(corner)), radius: 13))
             .frame(width: 26, height: 26)
         }
