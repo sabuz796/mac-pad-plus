@@ -12,6 +12,8 @@
 
 ![MacPad+ in 23 seconds: sliding the trackpad edges changes brightness, volume and the keyboard light, and a double-tap on a corner runs the action you picked for it.](docs/brag.gif)
 
+The animation shows version 0.1.1. Since 0.1.2, you slide right or left along the top edge for the keyboard light instead of pulling down.
+
 MacPad+ is a small, free app. It lives in the menu bar, the strip at the top of your screen near the clock. It is open source under the MIT license.
 
 ## What you can do
@@ -21,7 +23,7 @@ MacPad+ is a small, free app. It lives in the menu bar, the strip at the top of 
 | Slide up or down along the **left edge** | Screen brightness goes up or down |
 | Slide up or down along the **right edge** | Volume goes up or down |
 | Slide right along the **top edge** | The keyboard light gets brighter. Slide left to dim it |
-| Swipe left or right along the **bottom edge** | Previous or next song. On YouTube and Facebook reels, back or forward 10, 15 or 30 seconds (you pick; reels turn 15 into 10). On other sites, it presses the ← or → key, so it skips where the site uses those keys. Spotify, Apple Music and YouTube Music in the browser still change song. Works only while something plays. Of Facebook's videos, only reels can be skipped; on the others the swipe says so |
+| Swipe left or right along the **bottom edge** | Previous or next song, or a skip in a web video (see [Skip in web videos](#skip-in-web-videos)). Works only while something plays |
 | Double-tap the **bottom edge** | Play or pause. On YouTube and Facebook videos, the video in the tab in front, unless another app is playing |
 | Double-tap a **corner** | An action you pick, like Mute or Lock screen |
 
@@ -30,6 +32,20 @@ The rest of the trackpad works exactly as before. Only a one-finger slide that s
 Every slide moves the level from where it is. At 50%, a slide up goes above 50% and a slide down goes below it, wherever your finger lands. To go further, lift your finger and slide again. With the active area at Full, a side slide works along the whole edge. Near a corner, move your finger clearly up or down (about 4 mm) and it becomes a slide. A tap there stays a corner tap.
 
 While you slide, you feel a small tick, and a level bar shows on the screen.
+
+### Skip in web videos
+
+What a swipe along the media edge does depends on the page in front:
+
+| Page | A swipe right or left |
+|---|---|
+| YouTube | Skips forward or back by 10, 15 or 30 seconds. You pick the amount with **Video skip** in Settings > Trackpad |
+| Facebook reels | The same, in steps of 10 seconds, so 15 becomes 10 |
+| Other Facebook videos | Nothing. The message says "Can't skip here" |
+| Spotify, Apple Music and YouTube Music | Next or previous song |
+| Any other site | Presses the → or ← key once. The site decides how far that skips |
+
+This works in Firefox, Safari, Chrome and Brave, and needs Accessibility. On sites other than YouTube, it also needs macOS 14.2 or newer, and the browser must be the only app playing sound. In all other cases, the swipe changes the song.
 
 ## What you need
 
@@ -127,6 +143,12 @@ Hold Shift and Option while you slide to move in small steps.
 **Lock screen or Screenshot do nothing, or the keyboard light stays off.**
 These need Accessibility (the keyboard light only when macOS has turned it off). Open System Settings > Privacy & Security > Accessibility and check that MacPad+ is on. If it already looks on, select MacPad+, click the minus (−) button to remove it, then add it again with the plus (+) button.
 
+**A swipe does not skip a video on a website.**
+Click the video once, so the page gets the key press, and swipe again. If the message says "Forward" or "Back" but nothing moves, press → on your keyboard. If that does nothing either, the site does not use the arrow keys.
+
+**A double-tap says "Nothing to play", but a video started.**
+MacPad+ listens for sound for 1.5 seconds. A muted video, or one that loads slowly, looks like silence.
+
 **Terminal says `xcode-select: error` or asks for developer tools.**
 Open Xcode once and let it finish installing. If the error stays, paste this line into Terminal and enter your Mac password when asked:
 
@@ -180,6 +202,7 @@ After you build again, macOS forgets the Accessibility access. Remove MacPad+ fr
 
 - No account, no ads, no tracking.
 - The only thing MacPad+ sends over the internet is the update check to GitHub. It sends nothing about you or your Mac. You can turn it off in Settings > General.
+- When you swipe or double-tap the media edge with a browser in front, MacPad+ reads the title and address of that page to pick the right key. It does not save or send them.
 - MacPad+ never looks at your screen. The Screenshot action opens the screenshot tool built into macOS, and MacPad+ never sees the picture.
 - MacPad+ notices when you press a key, but not which key. The one exception is the key combo you record yourself for a Key combo corner.
 
@@ -193,6 +216,8 @@ macOS does not let normal apps see where your fingers are on the trackpad. MacPa
 - It can only change the brightness of the built-in screen, not of an external monitor.
 - It reads one trackpad: the one with the larger surface. A Magic Trackpad is not tested.
 - It cannot see typing in password fields, or in Terminal with Secure Keyboard Entry on. In those places, a resting palm can still change a level.
+- Skipping on websites is tested in Firefox. Safari, Chrome and Brave use the same method but are not tested yet.
+- While music plays in a background tab and another web page is in front, a swipe presses the arrow key on that page and does not change the song.
 - Sleep Mac waits until your finger has been off the trackpad for 1.5 seconds. macOS may ask once whether MacPad+ may control "loginwindow". Click OK.
 - Toggle mic leaves the mic as you set it when MacPad+ quits.
 - Key combo needs Control, Option or Command, and does not accept Command-Q or Command-W.

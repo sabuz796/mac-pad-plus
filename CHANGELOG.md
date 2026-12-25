@@ -4,17 +4,20 @@ All notable changes to MacPad+ are listed here.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-25
+
 ### Added
-- A media swipe also skips on websites other than YouTube. It presses the ← or → key in the page in front, so it works where the site uses those keys, and the site decides how far it jumps. It needs macOS 14.2 or newer, and sound only from that browser. Spotify, Apple Music and YouTube Music in the browser still change song. On Facebook it works on reels only, and follows the skip amount you picked for YouTube (15 seconds becomes 10).
-- A window tells you when a new version is ready: Install and Relaunch finishes the update, Later asks again the next day. It opens in front of other apps without taking the keyboard. With Install updates automatically off, it says a version is available and opens the update window for you.
+- Update window: when a new version is ready, MacPad+ asks you to install it. Install and Relaunch finishes the update, and Later asks again the next day. The window opens in front of other apps without taking the keyboard. With Install updates automatically off, it says that a version is available and opens the update window for you. The version you have now decides this, so the window first appears for the version after 0.1.2.
+- Skip on websites: a media swipe presses the → or ← key in the page in front, so it skips where the site uses those keys. The site decides how far, and the HUD says "Forward" or "Back". This needs Accessibility, macOS 14.2 or newer, and sound from that browser only. Spotify, Apple Music and YouTube Music in the browser still change song.
+- Skip in Facebook reels: a media swipe follows your Video skip amount in steps of 10 seconds, so 15 becomes 10. Other Facebook videos still say "Can't skip here".
 
 ### Changed
-- Accessibility stays on after an update. Releases are now signed with one fixed certificate, so macOS recognizes each new version as the same app. Turn it on one last time after you update from 0.1.1 or older.
-- Corner actions have colored icons, on the trackpad map and in the list you pick them from. A corner set to Open app shows that app's own icon on the map.
-- A media double-tap says what happened. In silence, it says "Playing" when sound starts and "Nothing to play" when none does within 1.5 seconds. Before, it always said "Play/Pause".
-- MacPad+ looks for updates every day by default. Before, it was every 7 days. An interval you picked yourself stays.
-- The keyboard light now follows a slide along its edge: right to brighten, left to dim, from the current level. This replaces pulling down from the top edge (or up from the bottom one with Swap top and bottom on). An up or down move there no longer changes the light.
+- The keyboard light follows a slide along its edge: right to brighten, left to dim, from the current level. This replaces pulling down from the top edge (or up from the bottom one with Swap top and bottom on). An up or down move there no longer changes the light.
 - Precise sliding, and holding Shift and Option for fine steps, now work for the keyboard light too.
+- Releases are signed with one fixed certificate, so macOS can recognize each new version as the same app and keep its Accessibility access. After you update from 0.1.1 or older, turn Accessibility on one last time: remove MacPad+ from the list and add it again.
+- Corner actions have colored icons, on the trackpad map and in the list you pick them from. A corner set to Open app shows that app's own icon on the map.
+- A media double-tap in silence says "Playing" when sound starts, or "Nothing to play" when none starts within 1.5 seconds. Before, it said "Play/Pause" either way. A muted or slow video can still get "Nothing to play".
+- MacPad+ looks for updates every day by default, not every 7 days. An interval you picked yourself stays.
 
 ### Fixed
 - With Swap top and bottom on, the welcome guide names the right edges. Before, it always said top for the keyboard light and bottom for media, while its map showed them swapped.
