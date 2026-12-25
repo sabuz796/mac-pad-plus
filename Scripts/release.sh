@@ -19,7 +19,9 @@ CODESIGN_IDENTITY="MacPad+ Release" "$ROOT/Scripts/build.sh"
 SPARKLE="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
 for part in "$APP" "$SPARKLE/Autoupdate" "$SPARKLE/Updater.app" \
     "$SPARKLE/XPCServices/Installer.xpc" "$SPARKLE/XPCServices/Downloader.xpc"; do
-    if ! codesign -dv "$part" 2>&1 | grep -q "flags=.*runtime"; then
+    # Not grep -q: it stops reading at the match, which kills codesign, and
+    # pipefail then reports a good signature as bad.
+    if ! codesign -dv "$part" 2>&1 | grep "flags=.*runtime" >/dev/null; then
         echo "error: $part is signed without the hardened runtime." >&2
         exit 1
     fi
